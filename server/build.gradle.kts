@@ -3,10 +3,10 @@ plugins {
     alias(libs.plugins.ktor)
 }
 
-group = "com.example.subscription_manager_kmp"
+group = "com.taishi.subscriptionmanager"
 version = "1.0.0"
 application {
-    mainClass = "com.example.subscription_manager_kmp.ApplicationKt"
+    mainClass = "com.taishi.subscriptionmanager.ApplicationKt"
 }
 
 dependencies {

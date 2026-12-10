@@ -28,7 +28,7 @@ kotlin {
         binaries.executable()
     }
     android {
-        namespace = "com.example.subscription_manager_kmp.app.shared"
+        namespace = "com.taishi.subscriptionmanager.app.shared"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()

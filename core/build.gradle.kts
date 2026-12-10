@@ -18,7 +18,7 @@ kotlin {
         browser()
     }
     android {
-        namespace = "com.example.subscription_manager_kmp.core"
+        namespace = "com.taishi.subscriptionmanager.core"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
