@@ -1,0 +1,31 @@
+package com.taishi.subscriptionmanager.subscription
+
+/** 支払い周期。 */
+enum class BillingCycle(val label: String) {
+    WEEKLY("週額"),
+    MONTHLY("月額"),
+    YEARLY("年額"),
+}
+
+/**
+ * サブスク 1 件分のデータ。
+ * 金額は日本円の整数（Long）で持つ。浮動小数点は使わない。
+ */
+data class Subscription(
+    val id: Long,
+    val name: String,
+    val amountYen: Long,
+    val cycle: BillingCycle,
+    val nextPaymentDate: SimpleDate,
+)
+
+/** 検証済みの入力値（id 採番前）。 */
+data class SubscriptionInput(
+    val name: String,
+    val amountYen: Long,
+    val cycle: BillingCycle,
+    val nextPaymentDate: SimpleDate,
+) {
+    fun toSubscription(id: Long): Subscription =
+        Subscription(id = id, name = name, amountYen = amountYen, cycle = cycle, nextPaymentDate = nextPaymentDate)
+}
