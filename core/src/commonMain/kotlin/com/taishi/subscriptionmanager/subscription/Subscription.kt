@@ -19,6 +19,10 @@ data class Subscription(
     val nextPaymentDate: SimpleDate,
 )
 
+/** 次回支払日の昇順。同じ日付なら id の昇順。 */
+fun List<Subscription>.sortedByNextPayment(): List<Subscription> =
+    sortedWith(compareBy(Subscription::nextPaymentDate, Subscription::id))
+
 /** 検証済みの入力値（id 採番前）。 */
 data class SubscriptionInput(
     val name: String,

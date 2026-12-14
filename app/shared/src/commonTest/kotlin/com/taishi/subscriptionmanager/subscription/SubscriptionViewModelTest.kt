@@ -133,6 +133,18 @@ class SubscriptionViewModelTest {
     }
 
     @Test
+    fun 保存済みの一覧は初期表示から次回支払日の早い順() {
+        val repo = InMemorySubscriptionRepository()
+        val later = repo.add(SubscriptionInput("動画配信", 1200, BillingCycle.MONTHLY, SimpleDate(2026, 12, 25)))
+        val earlier = repo.add(SubscriptionInput("音楽", 600, BillingCycle.MONTHLY, SimpleDate(2026, 12, 20)))
+
+        val vm = newViewModel(repo)
+
+        assertEquals(listOf(earlier, later), vm.listState.value.items)
+        assertEquals(listOf(later, earlier), repo.getAll())
+    }
+
+    @Test
     fun リポジトリ側の変更も一覧に反映される() {
         val repo = InMemorySubscriptionRepository()
         val vm = newViewModel(repo)

@@ -152,7 +152,15 @@ private fun SubscriptionRow(item: Subscription, onClick: () -> Unit) {
         modifier = Modifier.clickable(onClick = onClick),
         supportingContent = { Text("次回支払日: ${item.nextPaymentDate}") },
         trailingContent = {
-            Text("${item.cycle.label} ${formatYen(item.amountYen)}", style = MaterialTheme.typography.bodyLarge)
+            Column(horizontalAlignment = Alignment.End) {
+                Text("${item.cycle.label} ${formatYen(item.amountYen)}", style = MaterialTheme.typography.bodyLarge)
+                if (item.cycle != BillingCycle.MONTHLY) {
+                    Text(
+                        "月あたり 約" + formatYen(item.monthlyEquivalentYen()),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
         },
     ) {
         Text(item.name)

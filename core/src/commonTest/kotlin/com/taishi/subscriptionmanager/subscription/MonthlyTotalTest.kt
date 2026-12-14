@@ -59,6 +59,21 @@ class MonthlyTotalTest {
     }
 
     @Test
+    fun 料金を1件ずつ月額に換算する() {
+        assertEquals(1490L, sub(1, 1490, BillingCycle.MONTHLY).monthlyEquivalentYen())
+        assertEquals(1000L, sub(1, 12000, BillingCycle.YEARLY).monthlyEquivalentYen())
+        assertEquals(492L, sub(1, 5900, BillingCycle.YEARLY).monthlyEquivalentYen())
+        assertEquals(1300L, sub(1, 300, BillingCycle.WEEKLY).monthlyEquivalentYen())
+        assertEquals(433L, sub(1, 100, BillingCycle.WEEKLY).monthlyEquivalentYen())
+    }
+
+    @Test
+    fun 一件分の換算もちょうど半分は切り上げる() {
+        assertEquals(1L, sub(1, 6, BillingCycle.YEARLY).monthlyEquivalentYen()) // 0.5 → 1
+        assertEquals(0L, sub(1, 5, BillingCycle.YEARLY).monthlyEquivalentYen()) // 0.41… → 0
+    }
+
+    @Test
     fun 金額の表示形式() {
         assertEquals("0円", formatYen(0))
         assertEquals("980円", formatYen(980))
