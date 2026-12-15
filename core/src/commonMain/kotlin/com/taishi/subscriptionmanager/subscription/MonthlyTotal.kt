@@ -16,6 +16,9 @@ fun monthlyTotalYen(subscriptions: List<Subscription>): Long {
     return (totalTwelfths + 6) / 12
 }
 
+/** 1 件分の月額換算額を円単位に四捨五入する。 */
+fun Subscription.monthlyEquivalentYen(): Long = (monthlyTwelfths() + 6) / 12
+
 /** 月額換算額を「12 分の 1 円」単位で返す。 */
 private fun Subscription.monthlyTwelfths(): Long = when (cycle) {
     BillingCycle.MONTHLY -> amountYen * 12

@@ -54,7 +54,7 @@ class SubscriptionViewModel(
     // 登録時に現在の一覧で 1 回呼ばれるので、初期値もここで入る
     private val registration = repository.observe { items ->
         _listState.value = SubscriptionListState(
-            items = items.sortedWith(compareBy({ it.nextPaymentDate }, { it.id })),
+            items = items.sortedByNextPayment(),
             monthlyTotalYen = monthlyTotalYen(items),
         )
     }
