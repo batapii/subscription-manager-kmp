@@ -1,0 +1,242 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package com.taishi.subscriptionmanager.subscription
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+/**
+ * サブスク管理のルート。ViewModel の画面状態に応じて一覧とフォームを切り替える。
+ * ViewModel は ViewModelStoreOwner（Android では Activity）に保持されるので、画面回転でも残る。
+ */
+@Composable
+fun SubscriptionApp(
+    viewModel: SubscriptionViewModel = viewModel { SubscriptionViewModel(InMemorySubscriptionRepository()) },
+) {
+    val screen by viewModel.screen.collectAsStateWithLifecycle()
+    val listState by viewModel.listState.collectAsStateWithLifecycle()
+
+    when (val current = screen) {
+        SubscriptionScreen.List -> SubscriptionListScreen(
+            state = listState,
+            onAddClick = viewModel::startAdd,
+            onItemClick = viewModel::startEdit,
+        )
+
+        is SubscriptionScreen.Form -> {
+            // フォーム画面での「戻る」は一覧に戻す（アプリを閉じない）
+            PlatformBackHandler(enabled = true, onBack = viewModel::cancel)
+            SubscriptionFormScreen(
+                state = current,
+                onNameChange = viewModel::onNameChange,
+                onAmountChange = viewModel::onAmountChange,
+                onCycleChange = viewModel::onCycleChange,
+                onNextPaymentDateChange = viewModel::onNextPaymentDateChange,
+                onSave = { viewModel.save() },
+                onCancel = viewModel::cancel,
+            )
+        }
+    }
+}
+
+/** 一覧画面。 */
+@Composable
+fun SubscriptionListScreen(
+    state: SubscriptionListState,
+    onAddClick: () -> Unit,
+    onItemClick: (Long) -> Unit,
+) {
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("サブスク一覧") }) },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onAddClick,
+                modifier = Modifier.semantics { contentDescription = "サブスクを追加" },
+            ) {
+                Text("＋", style = MaterialTheme.typography.headlineSmall)
+            }
+        },
+    ) { padding ->
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            MonthlyTotalCard(
+                totalYen = state.monthlyTotalYen,
+                count = state.items.size,
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+            )
+            if (state.items.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "まだサブスクが登録されていません。\n右下の「＋」から追加してください。",
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                // FAB に最後の行が隠れないよう下に余白を取る
+                LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
+                    items(state.items, key = { it.id }) { item ->
+                        SubscriptionRow(item = item, onClick = { onItemClick(item.id) })
+                        HorizontalDivider()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthlyTotalCard(totalYen: Long, count: Int, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("月額合計（${count}件）", style = MaterialTheme.typography.titleSmall)
+            Text(formatYen(totalYen), style = MaterialTheme.typography.headlineMedium)
+            Text(
+                "年額は÷12、週額は×52÷12 で月額に換算しています",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SubscriptionRow(item: Subscription, onClick: () -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        supportingContent = { Text("次回支払日: ${item.nextPaymentDate}") },
+        trailingContent = {
+            Text("${item.cycle.label} ${formatYen(item.amountYen)}", style = MaterialTheme.typography.bodyLarge)
+        },
+    ) {
+        Text(item.name)
+    }
+}
+
+/** 追加・編集フォーム画面（共通）。 */
+@Composable
+fun SubscriptionFormScreen(
+    state: SubscriptionScreen.Form,
+    onNameChange: (String) -> Unit,
+    onAmountChange: (String) -> Unit,
+    onCycleChange: (BillingCycle) -> Unit,
+    onNextPaymentDateChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val form = state.form
+    val errors = state.errors
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(if (state.isEditing) "サブスクを編集" else "サブスクを追加") }) },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedTextField(
+                value = form.name,
+                onValueChange = onNameChange,
+                label = { Text("名前") },
+                singleLine = true,
+                isError = errors.name != null,
+                supportingText = errors.name?.let { { Text(it) } },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = form.amount,
+                onValueChange = onAmountChange,
+                label = { Text("金額（円）") },
+                singleLine = true,
+                isError = errors.amount != null,
+                supportingText = errors.amount?.let { { Text(it) } },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text("支払い周期", style = MaterialTheme.typography.labelLarge)
+            val cycles = BillingCycle.entries
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                cycles.forEachIndexed { index, cycle ->
+                    SegmentedButton(
+                        selected = form.cycle == cycle,
+                        onClick = { onCycleChange(cycle) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = cycles.size),
+                        label = { Text(cycle.label) },
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = form.nextPaymentDate,
+                onValueChange = onNextPaymentDateChange,
+                label = { Text("次回支払日") },
+                placeholder = { Text("例: 2026-12-31") },
+                singleLine = true,
+                isError = errors.nextPaymentDate != null,
+                supportingText = { Text(errors.nextPaymentDate ?: "yyyy-MM-dd 形式で入力") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            state.generalError?.let {
+                Text(it, color = MaterialTheme.colorScheme.error)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+            ) {
+                OutlinedButton(onClick = onCancel) { Text("キャンセル") }
+                Button(onClick = onSave) { Text("保存") }
+            }
+        }
+    }
+}
