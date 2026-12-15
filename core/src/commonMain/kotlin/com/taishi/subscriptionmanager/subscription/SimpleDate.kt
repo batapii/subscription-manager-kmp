@@ -2,7 +2,7 @@ package com.taishi.subscriptionmanager.subscription
 
 /**
  * 年・月・日だけを持つ小さな日付値クラス。
- * 外部ライブラリ（kotlinx-datetime など）に頼らず、yyyy-MM-dd の解析と妥当性チェックだけを行う。
+ * 外部ライブラリ（kotlinx-datetime など）に頼らず、yyyy-MM-dd の解析と妥当性チェック、日付の計算を行う。
  * 生成時に実在する日付であることを保証する（不正な値では例外）。
  */
 data class SimpleDate(val year: Int, val month: Int, val day: Int) : Comparable<SimpleDate> {
@@ -18,7 +18,57 @@ data class SimpleDate(val year: Int, val month: Int, val day: Int) : Comparable<
     override fun toString(): String =
         "${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"
 
+    /** 指定した日数を加える。負の値ならその日数だけ戻る。 */
+    fun plusDays(days: Int): SimpleDate {
+        val target = dayIndex().toLong() + days
+        require(target >= 0 && target < daysBeforeYear(MAX_YEAR + 1)) { "日付が範囲外です" }
+
+        // 元日が target 以前になる最後の年を探す。
+        var year = MIN_YEAR
+        var upper = MAX_YEAR + 1
+        while (upper - year > 1) {
+            val mid = (year + upper) / 2
+            if (daysBeforeYear(mid) <= target) year = mid else upper = mid
+        }
+        var remaining = target.toInt() - daysBeforeYear(year)
+        var month = 1
+        while (remaining >= daysInMonth(year, month)) {
+            remaining -= daysInMonth(year, month)
+            month++
+        }
+        return SimpleDate(year, month, remaining + 1)
+    }
+
+    /** 1 年 1 月 1 日を 0 とした経過日数。 */
+    internal fun dayIndex(): Int {
+        var days = daysBeforeYear(year) + day - 1
+        for (m in 1 until month) days += daysInMonth(year, m)
+        return days
+    }
+
+    /** 指定した月数を加える。基準日 [anchorDay]（1..31）がその月にない場合は月末にする。 */
+    fun plusMonths(months: Int, anchorDay: Int = day): SimpleDate {
+        require(anchorDay in 1..31) { "基準日は 1〜31 の範囲で指定してください" }
+        val index = (year - 1) * 12L + month - 1 + months
+        require(index >= 0 && index < MAX_YEAR * 12) { "年月が範囲外です" }
+        val y = index.toInt() / 12 + 1
+        val m = index.toInt() % 12 + 1
+        return SimpleDate(y, m, minOf(anchorDay, daysInMonth(y, m)))
+    }
+
+    /** 指定した年数を加える。基準日 [anchorDay]（1..31）がその月にない場合は月末にする。 */
+    fun plusYears(years: Int, anchorDay: Int = day): SimpleDate {
+        require(anchorDay in 1..31) { "基準日は 1〜31 の範囲で指定してください" }
+        val y = year + years
+        return SimpleDate(y, month, minOf(anchorDay, daysInMonth(y, month)))
+    }
+
     companion object {
+        private fun daysBeforeYear(year: Int): Int {
+            val years = year - 1
+            return years * 365 + years / 4 - years / 100 + years / 400
+        }
+
         const val MIN_YEAR = 1
         const val MAX_YEAR = 9999
 

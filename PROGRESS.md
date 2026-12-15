@@ -16,13 +16,14 @@
 
 ## 次の候補（削除は返事待ちなのでやらない）
 - 下書きがアプリ終了で消える問題の対策（保存の仕組みが要るので少し大きめ）
-- 月末に日付がズレる問題：このGitHub構成には日付を進める処理がまだ無いので、今は対象なし。次回支払日を自動で進める機能を作るときに月末の丸めも入れる
+- 次回支払日の自動更新を画面につなぐ：:core の `nextPaymentOnOrAfter(today)` はできた（12-16）。「今日」の取り方（各プラットフォームの時計）と、一覧表示だけ進めるか保存値も更新するかが未定
 - 一覧行の「月あたり」表示のUIテスト（Codexレビューの低優先指摘、未対応）
 - 要確認：Web版のフォームで入力中にフォーカスが別の欄へ飛ぶことがあった（2026-12-15の表示確認時。自動操作のせいかもしれない）
 
 ## マージ待ち（TaiのOKまで main に入れない）
 - `work/2026-12-14-github-base`：起点の記録用
 - `work/2026-12-15-sort-by-next-payment`：14-github-base の上。一覧の並べ替え関数の抽出＋年額・週額の「月あたり 約◯円」表示
+- `work/2026-12-16-next-payment-advance`：15-sort-by-next-payment の上。次回支払日を今日以降へ進める :core の関数（月末丸め付き）
 
 ## Claude使用回数（週は月曜始まり、夜勤分）
 - 2026-12-14〜12-20の週：0回
@@ -33,3 +34,11 @@
 - `Subscription.monthlyEquivalentYen()` を :core に追加（1件分を最後に1回だけ四捨五入）。一覧行で年額・週額のときだけ「月あたり 約◯円」を金額の下に小さく表示。月額には出さない。
 - Codexレビュー：丸め境界テスト不足→追加（年額6円→1円、5円→0円）。UIテスト不足→未対応でTODOへ。
 - 確認：:core allTests / :app:shared allTests・testAndroidHostTest / :app:androidApp:assembleDebug / :app:webApp:wasmJsBrowserDistribution すべて成功。Webをローカルで起動し、年額12,000円の行に「月あたり 約1,000円」、月額合計1,000円の表示を確認。
+
+### 2026-12-16（work/2026-12-16-next-payment-advance）使ったAI：Codex
+- :core の SimpleDate に plusDays / plusMonths / plusYears を追加（月・年は anchorDay 1〜31 で月末に丸める。1/31→2/28→3/31）。
+- 新ファイル NextPayment.kt：`SimpleDate.plusCycles(cycle, count)`（基準日から直接計算するので月末アンカーがずれない）と `Subscription.nextPaymentOnOrAfter(today)`（過去の次回支払日を今日以降の最初の支払日へ進める）。UIにはまだつないでいない。
+- テスト：NextPaymentTest 7本、SimpleDateTest に4本追加（うるう年、2/29年額→2/28、週額の月またぎ、数十年前から、9999年超の例外）。
+- Codexレビュー：重大なし。中1・低3（例外条件のKDoc、月額で1回多く進める分岐のテスト、anchorDay範囲チェック、テスト名）→全部直した。
+- 確認：:core allTests / :app:shared allTests・testAndroidHostTest / :app:androidApp:assembleDebug / :app:webApp:wasmJsBrowserDistribution すべて成功。UIは変えていないので、Webはビルド成果物をローカルで配信して index・wasm・js が200で返ることだけ確認（ブラウザでの見た目確認はしていない）。
+- 決めてほしいこと：次回支払日が過ぎたとき、一覧の表示だけ進める？それとも保存してある日付も書き換える？
