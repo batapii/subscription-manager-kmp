@@ -68,4 +68,49 @@ class InMemorySubscriptionRepositoryTest {
         assertEquals(listOf(a), received[1])
         assertEquals("A改", received[2].single().name)
     }
+
+    @Test
+    fun deleteは対象だけを削除し残りの順序を保つ() {
+        val repo = InMemorySubscriptionRepository()
+        val a = repo.add(input("A"))
+        val b = repo.add(input("B"))
+        val c = repo.add(input("C"))
+
+        assertTrue(repo.delete(b.id))
+        assertNull(repo.findById(b.id))
+        assertEquals(listOf(a, c), repo.getAll())
+    }
+
+    @Test
+    fun deleteは存在しないidならfalseで一覧を変えず通知もしない() {
+        val repo = InMemorySubscriptionRepository()
+        val a = repo.add(input("A"))
+        var notified = 0
+        repo.observe { notified++ }
+
+        assertFalse(repo.delete(99))
+        assertEquals(listOf(a), repo.getAll())
+        assertEquals(1, notified) // 登録時の 1 回のみ
+    }
+
+    @Test
+    fun deleteは削除後の一覧を通知する() {
+        val repo = InMemorySubscriptionRepository()
+        val a = repo.add(input("A"))
+        val received = mutableListOf<List<Subscription>>()
+        repo.observe { received += it }
+
+        repo.delete(a.id)
+
+        assertEquals(listOf(listOf(a), emptyList()), received)
+    }
+
+    @Test
+    fun 削除後に追加してもidを再利用しない() {
+        val repo = InMemorySubscriptionRepository()
+        val a = repo.add(input("A"))
+        assertTrue(repo.delete(a.id))
+
+        assertEquals(a.id + 1, repo.add(input("B")).id)
+    }
 }

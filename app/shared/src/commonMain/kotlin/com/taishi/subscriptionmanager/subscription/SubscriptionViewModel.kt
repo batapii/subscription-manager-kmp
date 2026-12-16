@@ -29,6 +29,10 @@ sealed interface SubscriptionScreen {
         val errors: SubscriptionFormErrors = SubscriptionFormErrors(),
         /** 項目に紐づかないエラー（保存対象が見つからない等）。 */
         val generalError: String? = null,
+        /** 削除の確認ダイアログを表示中か。画面回転でも残るよう ViewModel 側に持つ。 */
+        val isDeleteConfirmVisible: Boolean = false,
+        /** 削除確認に表示する編集開始時の名前。 */
+        val originalName: String = form.name,
     ) : SubscriptionScreen {
         val isEditing: Boolean get() = editingId != null
     }
@@ -92,6 +96,7 @@ class SubscriptionViewModel(
      */
     fun save(): Boolean {
         val current = _screen.value as? SubscriptionScreen.Form ?: return false
+        if (current.isDeleteConfirmVisible) return false
         return when (val result = SubscriptionFormValidator.validate(current.form)) {
             is SubscriptionValidationResult.Invalid -> {
                 _screen.value = current.copy(errors = result.errors, generalError = null)
@@ -119,7 +124,48 @@ class SubscriptionViewModel(
         }
     }
 
-    /** 保存せずに一覧へ戻る（キャンセル・戻る操作）。 */
+    /** 編集中のサブスクの削除確認を開く。 */
+    fun requestDelete() {
+        val current = _screen.value as? SubscriptionScreen.Form ?: return
+        if (!current.isEditing) return
+        _screen.value = current.copy(isDeleteConfirmVisible = true)
+    }
+
+    /** 下書きを残して削除確認を閉じる。 */
+    fun dismissDelete() {
+        val current = _screen.value as? SubscriptionScreen.Form ?: return
+        _screen.value = current.copy(isDeleteConfirmVisible = false)
+    }
+
+    /** 確認中のサブスクを削除する。成功したら一覧に戻り true を返す。 */
+    fun confirmDelete(): Boolean {
+        val current = _screen.value as? SubscriptionScreen.Form ?: return false
+        val editingId = current.editingId ?: return false
+        if (!current.isDeleteConfirmVisible) return false
+
+        val deleted = repository.delete(editingId)
+        _screen.value = if (deleted) {
+            SubscriptionScreen.List
+        } else {
+            current.copy(
+                isDeleteConfirmVisible = false,
+                generalError = "削除対象のサブスクが見つかりませんでした",
+            )
+        }
+        return deleted
+    }
+
+    /** 削除確認が開いていれば確認だけ閉じ、それ以外は一覧へ戻る。 */
+    fun back() {
+        val current = _screen.value
+        if (current is SubscriptionScreen.Form && current.isDeleteConfirmVisible) {
+            dismissDelete()
+        } else {
+            cancel()
+        }
+    }
+
+    /** 保存せずに一覧へ戻る。 */
     fun cancel() {
         _screen.value = SubscriptionScreen.List
     }

@@ -24,6 +24,9 @@ interface SubscriptionRepository {
     /** 既存の id のサブスクを置き換える。該当 id が無ければ何もせず false を返す。 */
     fun update(subscription: Subscription): Boolean
 
+    /** 該当 id のサブスクを削除して true を返す。無ければ何もせず false を返す。 */
+    fun delete(id: Long): Boolean
+
     /**
      * 一覧の変更を購読する。登録直後に現在の一覧で 1 回呼ばれ、以後は変更のたびに呼ばれる。
      */
@@ -57,6 +60,14 @@ class InMemorySubscriptionRepository(
         val index = items.indexOfFirst { it.id == subscription.id }
         if (index < 0) return false
         items = items.toMutableList().also { it[index] = subscription }
+        notifyListeners()
+        return true
+    }
+
+    override fun delete(id: Long): Boolean {
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        items = items.toMutableList().also { it.removeAt(index) }
         notifyListeners()
         return true
     }

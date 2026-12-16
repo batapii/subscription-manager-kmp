@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,6 +33,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,7 +68,7 @@ fun SubscriptionApp(
 
         is SubscriptionScreen.Form -> {
             // フォーム画面での「戻る」は一覧に戻す（アプリを閉じない）
-            PlatformBackHandler(enabled = true, onBack = viewModel::cancel)
+            PlatformBackHandler(enabled = true, onBack = viewModel::back)
             SubscriptionFormScreen(
                 state = current,
                 onNameChange = viewModel::onNameChange,
@@ -74,6 +76,9 @@ fun SubscriptionApp(
                 onCycleChange = viewModel::onCycleChange,
                 onNextPaymentDateChange = viewModel::onNextPaymentDateChange,
                 onSave = { viewModel.save() },
+                onDeleteClick = viewModel::requestDelete,
+                onDeleteConfirm = { viewModel.confirmDelete() },
+                onDeleteDismiss = viewModel::dismissDelete,
                 onCancel = viewModel::cancel,
             )
         }
@@ -176,9 +181,28 @@ fun SubscriptionFormScreen(
     onCycleChange: (BillingCycle) -> Unit,
     onNextPaymentDateChange: (String) -> Unit,
     onSave: () -> Unit,
+    onDeleteClick: () -> Unit,
+    onDeleteConfirm: () -> Unit,
+    onDeleteDismiss: () -> Unit,
     onCancel: () -> Unit,
 ) {
     val form = state.form
+    if (state.isDeleteConfirmVisible) {
+        AlertDialog(
+            onDismissRequest = onDeleteDismiss,
+            title = { Text("サブスクを削除") },
+            text = { Text("「${state.originalName}」を削除しますか？この操作は取り消せません。") },
+            confirmButton = {
+                TextButton(onClick = onDeleteConfirm) {
+                    Text("削除", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDeleteDismiss) { Text("キャンセル") }
+            },
+        )
+    }
+
     val errors = state.errors
     Scaffold(
         topBar = { TopAppBar(title = { Text(if (state.isEditing) "サブスクを編集" else "サブスクを追加") }) },
@@ -244,6 +268,11 @@ fun SubscriptionFormScreen(
             ) {
                 OutlinedButton(onClick = onCancel) { Text("キャンセル") }
                 Button(onClick = onSave) { Text("保存") }
+            }
+            if (state.isEditing) {
+                TextButton(onClick = onDeleteClick) {
+                    Text("削除", color = MaterialTheme.colorScheme.error)
+                }
             }
         }
     }
