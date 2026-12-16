@@ -17,7 +17,6 @@
 - 作業は GitHub のリポジトリ構成に合わせる。
 
 ## 次の候補
-- 削除：編集画面に削除ボタン＋確認ダイアログ（12/15に形が決まった。まだ未実装）
 - 下書きがアプリ終了で消える問題の対策（保存の仕組みが要るので少し大きめ）
 - 次回支払日の自動更新を画面につなぐ：:core の `nextPaymentOnOrAfter(today)` はできた（12-16）。「今日」の取り方（各プラットフォームの時計）と、一覧表示だけ進めるか保存値も更新するかが未定
 - 一覧行の「月あたり」表示のUIテスト（Codexレビューの低優先指摘、未対応）
@@ -26,6 +25,7 @@
 ## マージの状態
 - `work/2026-12-14-github-base` と `work/2026-12-15-sort-by-next-payment`：code 側の main に入り、GitHub の main も 09f8c23。
 - `work/2026-12-16-next-payment-advance`：まだ main に入れていない。TaiのOKまで入れない。
+- `work/2026-12-17-delete-button`：16 の上に積んだ（16 を含む）。まだ main に入れていない。TaiのOKまで入れない。
 
 ## Claude使用回数（週は月曜始まり、夜勤分）
 - 2026-12-14〜12-20の週：0回
@@ -44,3 +44,13 @@
 - Codexレビュー：重大なし。中1・低3（例外条件のKDoc、月額で1回多く進める分岐のテスト、anchorDay範囲チェック、テスト名）→全部直した。
 - 確認：:core allTests / :app:shared allTests・testAndroidHostTest / :app:androidApp:assembleDebug / :app:webApp:wasmJsBrowserDistribution すべて成功。UIは変えていないので、Webはビルド成果物をローカルで配信して index・wasm・js が200で返ることだけ確認（ブラウザでの見た目確認はしていない）。
 - 決めてほしいこと：次回支払日が過ぎたとき、一覧の表示だけ進める？それとも保存してある日付も書き換える？
+
+### 2026-12-17（work/2026-12-17-delete-button）使ったAI：Codex
+- 16 のブランチの上に切った。編集画面に「削除」ボタン（赤文字、保存・キャンセルの下に分けて配置）を追加。新規追加画面には出さない。スワイプ削除は入れていない。
+- 押すと確認ダイアログ「サブスクを削除」：「「名前」を削除しますか？この操作は取り消せません。」。「削除」で削除して一覧へ戻る、「キャンセル」・ダイアログ外タップは何もしない（下書きもそのまま）。名前は編集開始時のもの。
+- :core の SubscriptionRepository に `delete(id)` を追加（削除できたときだけ通知、無い id は false。削除した id は再利用しない）。
+- ViewModel：`requestDelete` / `dismissDelete` / `confirmDelete` / `back`。ダイアログの表示状態は ViewModel に持たせたので画面回転でも残る。対象が既に無ければ「削除対象のサブスクが見つかりませんでした」。保存済みの次回支払日は書き換えていない。
+- テスト：Repository 4本（削除後に消えて他は残る・順序維持、無い id、通知、id 再利用なし）、ViewModel 8本（削除→一覧から消えて他は残り合計も更新、キャンセル、新規では出ない、確認前は消えない、対象が無い、確認中の保存は無効、確認中の戻る、通常の戻る）。
+- Codexレビュー：重大なし。中「確認中でも save() できる」→ガードとテストを追加。低「確認中の戻る操作」→`back()` を足して確認だけ閉じるようにし、テスト追加。
+- 確認：:core allTests / :app:shared allTests・testAndroidHostTest / :app:androidApp:assembleDebug / :app:webApp:wasmJsBrowserDistribution すべて成功。Webは成果物をローカル配信して index.html・wasm 2つ・webApp.js が200で返ることを確認（ブラウザでの見た目・ダイアログ操作の確認はしていない）。
+- 決めてほしいこと（継続）：次回支払日が過ぎたとき、一覧の表示だけ進める？それとも保存してある日付も書き換える？
