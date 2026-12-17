@@ -61,4 +61,40 @@ class SimpleDateTest {
         assertTrue(SimpleDate(2026, 1, 31) < SimpleDate(2026, 2, 1))
         assertTrue(SimpleDate(2025, 12, 31) < SimpleDate(2026, 1, 1))
     }
+
+    @Test
+    fun うるう日や年をまたいで日数を加減できる() {
+        assertEquals(SimpleDate(2024, 2, 29), SimpleDate(2024, 3, 1).plusDays(-1))
+        assertEquals(SimpleDate(1900, 3, 1), SimpleDate(1900, 2, 28).plusDays(1))
+        assertEquals(SimpleDate(2000, 1, 1), SimpleDate(1999, 12, 31).plusDays(1))
+    }
+
+    @Test
+    fun 月末に丸めた後も基準日を指定できる() {
+        val feb = SimpleDate(2023, 1, 31).plusMonths(1)
+        assertEquals(SimpleDate(2023, 2, 28), feb)
+        assertEquals(SimpleDate(2023, 3, 31), feb.plusMonths(1, anchorDay = 31))
+        val leap = SimpleDate(2024, 1, 31).plusMonths(1)
+        assertEquals(SimpleDate(2024, 2, 29), leap)
+        assertEquals(SimpleDate(2025, 2, 28), leap.plusYears(1))
+        assertEquals(leap, feb.plusYears(1, anchorDay = 29))
+    }
+
+    @Test
+    fun 基準日が1から31の範囲外なら例外になる() {
+        val date = SimpleDate(2026, 1, 1)
+        for (anchorDay in listOf(0, 32)) {
+            assertFailsWith<IllegalArgumentException> { date.plusMonths(1, anchorDay) }
+            assertFailsWith<IllegalArgumentException> { date.plusYears(1, anchorDay) }
+        }
+    }
+
+    @Test
+    fun 範囲外の日付には進めない() {
+        val last = SimpleDate(9999, 12, 31)
+        assertFailsWith<IllegalArgumentException> { last.plusDays(1) }
+        assertFailsWith<IllegalArgumentException> { last.plusMonths(1) }
+        assertFailsWith<IllegalArgumentException> { last.plusYears(1) }
+        assertFailsWith<IllegalArgumentException> { SimpleDate(1, 1, 1).plusDays(-1) }
+    }
 }
