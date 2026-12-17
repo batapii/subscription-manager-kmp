@@ -19,7 +19,9 @@
 
 ## 次の候補
 - 下書きがアプリ終了で消える問題の対策（保存の仕組みが要るので少し大きめ）
-- 次回支払日の自動更新を画面につなぐ：:core の `nextPaymentOnOrAfter(today)` はできた（12-16）。「今日」の取り方（各プラットフォームの時計）を足して、一覧の表示だけ進める。保存してある日付は書き換えない（12/16に決定）
+- （済 12-18）次回支払日の自動更新を一覧の表示につなぐ
+- 日付をまたいで画面を開きっぱなしのときの再計算（今は一覧に戻ったとき・一覧の表示開始時だけ。アプリ復帰時のフックは未対応）
+- 一覧で「進めた表示」だと分かる小さな印を出すか（要相談の候補）
 - 一覧行の「月あたり」表示のUIテスト（Codexレビューの低優先指摘、未対応）
 - 要確認：Web版のフォームで入力中にフォーカスが別の欄へ飛ぶことがあった（2026-12-15の表示確認時。自動操作のせいかもしれない）
 
@@ -27,9 +29,10 @@
 - `work/2026-12-14-github-base` と `work/2026-12-15-sort-by-next-payment`：code 側の main に入り、GitHub の main も 09f8c23。
 - `work/2026-12-16-next-payment-advance`：まだ main に入れていない。TaiのOKまで入れない。
 - `work/2026-12-17-delete-button`：16 の上に積んだ（16 を含む）。まだ main に入れていない。TaiのOKまで入れない。
+- `work/2026-12-18-list-display-next-payment`：17 の上に積んだ（16・17 を含む）。まだ main に入れていない。TaiのOKまで入れない。
 
 ## Claude使用回数（週は月曜始まり、夜勤分）
-- 2026-12-14〜12-20の週：0回
+- 2026-12-14〜12-20の週：0回（12-18も未使用）
 
 ## 作業ログ
 ### 2026-12-15（work/2026-12-15-sort-by-next-payment）使ったAI：Codex
@@ -55,3 +58,11 @@
 - Codexレビュー：重大なし。中「確認中でも save() できる」→ガードとテストを追加。低「確認中の戻る操作」→`back()` を足して確認だけ閉じるようにし、テスト追加。
 - 確認：:core allTests / :app:shared allTests・testAndroidHostTest / :app:androidApp:assembleDebug / :app:webApp:wasmJsBrowserDistribution すべて成功。Webは成果物をローカル配信して index.html・wasm 2つ・webApp.js が200で返ることを確認（ブラウザでの見た目・ダイアログ操作の確認はしていない）。
 - 次回支払日が過ぎたときの扱い：12/16に「一覧の表示だけ進める。保存してる日付は書き換えない」と決まっている。聞き直さない。
+
+### 2026-12-18（work/2026-12-18-list-display-next-payment）使ったAI：Codex
+- 17 のブランチの上に切った。一覧の次回支払日を、:core の `nextPaymentOnOrAfter(today)` で今日以降に進めて表示。並び順も表示日→id。保存値・編集画面の初期値・月額合計は変えていない（12/16の決定どおり）。
+- 「今日」は ViewModel に `todayProvider` で注入（テストで固定できる）。各プラットフォームの `currentLocalDate()` を expect/actual で追加（Android: java.time、Web(js/wasm): JS Date、iOS: NSCalendar。iOSはこのboxではビルドしていない）。依存追加なし。
+- Codexレビュー：中「今日の取得がリポジトリ更新時だけで、日付をまたぐと古い表示のまま」→ `refreshToday()` を足し、保存・削除・キャンセル・戻るで一覧へ戻るときと一覧表示開始時に再計算。テスト追加。タイマーは入れていない。
+- テスト：ViewModel に過去日が進む・未来日はそのまま・保存値不変・編集は保存値・並び順・refreshToday の各テストを追加。全243件成功（core＋androidHost）。
+- 確認：:core allTests / :app:shared allTests・testAndroidHostTest / :app:androidApp:assembleDebug / :app:webApp:wasmJsBrowserDistribution すべて成功。Webをローカル配信してブラウザで確認：月額・次回支払日 2026-11-10 で追加→一覧は「2027-01-10」、編集画面は保存値「2026-11-10」。スクショ /workspace/yakin/screens/2026-12-18-list.png。
+- 環境メモ：~/.android-env.sh の JAVA_HOME（/usr/lib/jvm/java-21-openjdk-amd64）が無くなっていた。Gradle が持っている Azul JDK 21（~/.gradle/jdks/azul_systems__inc_-21-amd64-linux.2）で代わりにビルドした。env スクリプトは触っていない。
