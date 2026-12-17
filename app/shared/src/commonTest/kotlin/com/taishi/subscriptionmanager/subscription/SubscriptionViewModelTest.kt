@@ -151,4 +151,128 @@ class SubscriptionViewModelTest {
         repo.add(SubscriptionInput("外部追加", 600, BillingCycle.YEARLY, SimpleDate(2026, 12, 31)))
         assertEquals(50, vm.listState.value.monthlyTotalYen)
     }
+
+    private fun InMemorySubscriptionRepository.addVideo() =
+        add(SubscriptionInput("動画配信", 1200, BillingCycle.MONTHLY, SimpleDate(2026, 12, 25)))
+
+    @Test
+    fun 編集中に削除を確定すると一覧に戻り対象だけが消えて合計が更新される() {
+        val repo = InMemorySubscriptionRepository()
+        val video = repo.addVideo()
+        val music = repo.add(SubscriptionInput("音楽", 600, BillingCycle.MONTHLY, SimpleDate(2026, 12, 20)))
+        val vm = newViewModel(repo)
+        assertEquals(1800, vm.listState.value.monthlyTotalYen)
+
+        vm.startEdit(video.id)
+        vm.requestDelete()
+        assertTrue(vm.formScreen().isDeleteConfirmVisible)
+        assertTrue(vm.confirmDelete())
+
+        assertEquals(SubscriptionScreen.List, vm.screen.value)
+        assertEquals(listOf(music), vm.listState.value.items)
+        assertEquals(600, vm.listState.value.monthlyTotalYen)
+    }
+
+    @Test
+    fun 削除をキャンセルすると下書きを残して編集画面に戻る() {
+        val repo = InMemorySubscriptionRepository()
+        val video = repo.addVideo()
+        val vm = newViewModel(repo)
+        vm.startEdit(video.id)
+        vm.onNameChange("変更中")
+        val before = vm.formScreen()
+        assertEquals(video.name, before.originalName)
+
+        vm.requestDelete()
+        assertTrue(vm.formScreen().isDeleteConfirmVisible)
+        vm.dismissDelete()
+
+        assertEquals(before, vm.formScreen())
+        assertFalse(vm.confirmDelete())
+        assertEquals(listOf(video), repo.getAll())
+    }
+
+    @Test
+    fun 削除確認中に保存しても変更は反映されず確認が開いたままになる() {
+        val repo = InMemorySubscriptionRepository()
+        val video = repo.addVideo()
+        val vm = newViewModel(repo)
+        vm.startEdit(video.id)
+        vm.onNameChange("変更中")
+        vm.requestDelete()
+        val before = vm.formScreen()
+        assertTrue(before.isDeleteConfirmVisible)
+
+        assertFalse(vm.save())
+
+        assertEquals(before, vm.formScreen())
+        assertEquals(listOf(video), repo.getAll())
+    }
+
+    @Test
+    fun 削除確認中に戻ると下書きを残して確認だけ閉じる() {
+        val repo = InMemorySubscriptionRepository()
+        val video = repo.addVideo()
+        val vm = newViewModel(repo)
+        vm.startEdit(video.id)
+        vm.onNameChange("変更中")
+        val before = vm.formScreen()
+        vm.requestDelete()
+        assertTrue(vm.formScreen().isDeleteConfirmVisible)
+
+        vm.back()
+
+        assertEquals(before, vm.formScreen())
+        assertEquals(listOf(video), repo.getAll())
+    }
+
+    @Test
+    fun 削除確認が開いていないときに戻ると一覧へ戻る() {
+        val vm = newViewModel()
+        vm.startAdd()
+
+        vm.back()
+
+        assertEquals(SubscriptionScreen.List, vm.screen.value)
+    }
+
+    @Test
+    fun 新規追加中は削除確認が開かず削除もできない() {
+        val repo = InMemorySubscriptionRepository()
+        val video = repo.addVideo()
+        val vm = newViewModel(repo)
+        vm.startAdd()
+
+        vm.requestDelete()
+
+        assertFalse(vm.formScreen().isDeleteConfirmVisible)
+        assertFalse(vm.confirmDelete())
+        assertEquals(listOf(video), repo.getAll())
+    }
+
+    @Test
+    fun 編集中でも確認を開く前は削除できない() {
+        val repo = InMemorySubscriptionRepository()
+        val video = repo.addVideo()
+        val vm = newViewModel(repo)
+        vm.startEdit(video.id)
+
+        assertFalse(vm.confirmDelete())
+        assertEquals(video.id, vm.formScreen().editingId)
+        assertEquals(listOf(video), repo.getAll())
+    }
+
+    @Test
+    fun 確認中に対象が消えたら確認を閉じてエラーを表示する() {
+        val repo = InMemorySubscriptionRepository()
+        val video = repo.addVideo()
+        val vm = newViewModel(repo)
+        vm.startEdit(video.id)
+        vm.requestDelete()
+        repo.delete(video.id)
+
+        assertFalse(vm.confirmDelete())
+        assertFalse(vm.formScreen().isDeleteConfirmVisible)
+        assertEquals("削除対象のサブスクが見つかりませんでした", vm.formScreen().generalError)
+    }
 }
