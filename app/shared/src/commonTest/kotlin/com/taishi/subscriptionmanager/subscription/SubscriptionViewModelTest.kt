@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 class SubscriptionViewModelTest {
 
     private fun newViewModel(repository: SubscriptionRepository = InMemorySubscriptionRepository()) =
-        SubscriptionViewModel(repository)
+        SubscriptionViewModel(repository) { SimpleDate(2026, 12, 18) }
 
     private fun SubscriptionViewModel.formScreen(): SubscriptionScreen.Form =
         assertIs<SubscriptionScreen.Form>(screen.value)
@@ -118,6 +118,51 @@ class SubscriptionViewModelTest {
 
         assertEquals(SubscriptionScreen.List, vm.screen.value)
         assertTrue(vm.listState.value.items.isEmpty())
+    }
+
+    @Test
+    fun 過去の支払日は一覧だけで進めて保存値と編集初期値は変えない() {
+        val repo = InMemorySubscriptionRepository()
+        val stored = repo.add(SubscriptionInput("動画", 1200, BillingCycle.MONTHLY, SimpleDate(2026, 11, 10)))
+
+        val vm = newViewModel(repo)
+
+        assertEquals(SimpleDate(2027, 1, 10), vm.listState.value.items.single().nextPaymentDate)
+        assertEquals(1200, vm.listState.value.monthlyTotalYen)
+        assertEquals(stored, repo.findById(stored.id))
+        vm.startEdit(stored.id)
+        assertEquals("2026-11-10", vm.formScreen().form.nextPaymentDate)
+    }
+
+    @Test
+    fun 日付が変わったら保存値を変えずに表示日と並び順を更新する() {
+        var today = SimpleDate(2026, 12, 18)
+        val repo = InMemorySubscriptionRepository()
+        val video = repo.add(SubscriptionInput("動画", 1200, BillingCycle.MONTHLY, today))
+        val music = repo.add(SubscriptionInput("音楽", 800, BillingCycle.MONTHLY, SimpleDate(2026, 12, 25)))
+        val stored = repo.getAll().toList()
+        val vm = SubscriptionViewModel(repo) { today }
+        assertEquals(listOf(video, music), vm.listState.value.items)
+
+        today = SimpleDate(2026, 12, 19)
+        vm.refreshToday()
+
+        val advanced = video.copy(nextPaymentDate = SimpleDate(2027, 1, 18))
+        assertEquals(listOf(music, advanced), vm.listState.value.items)
+        assertEquals(stored, repo.getAll())
+    }
+
+    @Test
+    fun 未来の支払日は変えず表示日とidの順に並べる() {
+        val past = Subscription(3, "動画", 1200, BillingCycle.MONTHLY, SimpleDate(2026, 11, 10))
+        val future = past.copy(id = 2, nextPaymentDate = SimpleDate(2026, 12, 25))
+        val january = past.copy(id = 1, nextPaymentDate = SimpleDate(2027, 1, 10))
+        val vm = newViewModel(InMemorySubscriptionRepository(listOf(past, future, january)))
+
+        assertEquals(
+            listOf(future, january, past.copy(nextPaymentDate = january.nextPaymentDate)),
+            vm.listState.value.items,
+        )
     }
 
     @Test
