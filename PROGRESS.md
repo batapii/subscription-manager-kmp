@@ -21,7 +21,7 @@
 ## 次の候補
 - 下書きがアプリ終了で消える問題の対策（保存の仕組みが要るので少し大きめ）
 - （済 12-18）次回支払日の自動更新を一覧の表示につなぐ
-- 日付をまたいで画面を開きっぱなしのときの再計算（今は一覧に戻ったとき・一覧の表示開始時だけ。アプリ復帰時のフックは未対応）
+- （済 12-19）日付をまたいで画面を開きっぱなしのときの再計算（アプリ復帰時のフック）
 - 一覧で「進めた表示」だと分かる小さな印を出すか（要相談の候補）
 - 一覧行の「月あたり」表示のUIテスト（Codexレビューの低優先指摘、未対応）
 - 要確認：Web版のフォームで入力中にフォーカスが別の欄へ飛ぶことがあった（2026-12-15の表示確認時。自動操作のせいかもしれない）
@@ -30,9 +30,10 @@
 - `work/2026-12-14-github-base` と `work/2026-12-15-sort-by-next-payment`：code 側の main に入り、GitHub の main も 09f8c23。
 - `work/2026-12-16-next-payment-advance` と `work/2026-12-17-delete-button`：2026-12-17、code が main にマージして GitHub に push 済み（8bf0e73）。main の中身は 17 の先頭 3b87149 と同じ（2026-12-18 02:40 に差分なしを確認）。
 - `work/2026-12-18-list-display-next-payment`：17 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
+- `work/2026-12-19-resume-refresh-today`：18 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
 
 ## Claude使用回数（週は月曜始まり、夜勤分）
-- 2026-12-14〜12-20の週：0回（12-18も未使用）
+- 2026-12-14〜12-20の週：0回（12-19も未使用）
 
 ## 作業ログ
 ### 2026-12-15（work/2026-12-15-sort-by-next-payment）使ったAI：Codex
@@ -66,3 +67,11 @@
 - テスト：ViewModel に過去日が進む・未来日はそのまま・保存値不変・編集は保存値・並び順・refreshToday の各テストを追加。全243件成功（core＋androidHost）。
 - 確認：:core allTests / :app:shared allTests・testAndroidHostTest / :app:androidApp:assembleDebug / :app:webApp:wasmJsBrowserDistribution すべて成功。Webをローカル配信してブラウザで確認：月額・次回支払日 2026-11-10 で追加→一覧は「2027-01-10」、編集画面は保存値「2026-11-10」。スクショ /workspace/yakin/screens/2026-12-18-list.png。
 - 環境メモ：~/.android-env.sh の JAVA_HOME（/usr/lib/jvm/java-21-openjdk-amd64）が無くなっていた。Gradle が持っている Azul JDK 21（~/.gradle/jdks/azul_systems__inc_-21-amd64-linux.2）で代わりにビルドした。2026-12-18 02:40、~/.android-env.sh の JAVA_HOME を、動いている Azul JDK 21 に直した。元のファイルは /workspace/yakin/android-env.sh.before-jdk-fix。
+
+### 2026-12-19（work/2026-12-19-resume-refresh-today）使ったAI：Codex
+- 18 のブランチの上に切った。一覧画面を開きっぱなしで日付をまたいだときに、アプリ／タブ復帰で `viewModel.refreshToday()` が走って次回支払日を再計算するようにした。
+- プラットフォーム別フック（`ListResume*.kt`）：Android・iOS は `LifecycleEventObserver` の `ON_RESUME`、Web（js/wasmJs）は `document.visibilitychange`（表示時）・`window.focus`・`window.pageshow`（BFCache 復帰の `persisted == true`）。一覧画面表示中だけ `DisposableEffect` で登録し、フォーム画面へ移ったら解除。依存追加なし。
+- ViewModel に `lastRenderedDate` を持たせ、同日の復帰では再取得・再計算をスキップするようにした（追加・編集・削除の通知は常に反映）。保存値・編集初期値・月額合計は変えていない。
+- Codexレビュー：高1（Web の `focus` 漏れ）、中4（`pageshow` 復帰、`EventListener` 型安全性、テスト拡充、同日重複再計算の抑制）、低2（`ListResume.kt` 分離、KDoc 調整）をすべて修正。低1（`:core` の `ListenerRegistration` 分離）はスコープ外で見送り。
+- テスト：ViewModel（同日スキップ・複数日経過・日付巻き戻し等）、Android host test 2本（`STARTED→RESUMED`・再復帰・解除後非発火）、Web test 2本（JS/WasmJs 両実行で `visibilitychange`/`focus`/`pageshow`/解除後非発火）を追加・拡充。全240件成功（core 165＋shared 75）。
+- 確認：`:core:allTests` / `:app:shared:allTests` / `:app:shared:testAndroidHostTest` / `:app:androidApp:assembleDebug` / `:app:webApp:wasmJsBrowserDistribution` すべて成功。Web をローカル配信してブラウザで確認：Netflix（月額 1,490円・次回支払日 2026-11-10）を追加→一覧は「2027-01-10」、月額合計 1,490円。別タブへ切り替えて戻っても崩れ・コンソールエラー 0 件。
