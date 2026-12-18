@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.update
 
 /** 一覧画面に表示する内容。 */
 data class SubscriptionListState(
-    /** 次回支払日の早い順。 */
+    /** 一覧用に次回支払日を今日以降に進めたコピー。表示日、id の昇順。 */
     val items: List<Subscription> = emptyList(),
     /** 月額換算の合計（円）。 */
     val monthlyTotalYen: Long = 0,
@@ -47,6 +47,7 @@ sealed interface SubscriptionScreen {
  */
 class SubscriptionViewModel(
     private val repository: SubscriptionRepository,
+    private val todayProvider: () -> SimpleDate = ::currentLocalDate,
 ) : ViewModel() {
 
     private val _listState = MutableStateFlow(SubscriptionListState())
@@ -56,9 +57,18 @@ class SubscriptionViewModel(
     val screen: StateFlow<SubscriptionScreen> = _screen.asStateFlow()
 
     // 登録時に現在の一覧で 1 回呼ばれるので、初期値もここで入る
-    private val registration = repository.observe { items ->
+    private val registration = repository.observe(::updateListState)
+
+    fun refreshToday() {
+        updateListState(repository.getAll())
+    }
+
+    private fun updateListState(items: List<Subscription>) {
+        val today = todayProvider()
         _listState.value = SubscriptionListState(
-            items = items.sortedByNextPayment(),
+            items = items.map { item ->
+                item.copy(nextPaymentDate = item.nextPaymentOnOrAfter(today))
+            }.sortedByNextPayment(),
             monthlyTotalYen = monthlyTotalYen(items),
         )
     }
@@ -112,7 +122,7 @@ class SubscriptionViewModel(
                     repository.update(result.input.toSubscription(editingId))
                 }
                 if (saved) {
-                    _screen.value = SubscriptionScreen.List
+                    returnToList()
                 } else {
                     _screen.value = current.copy(
                         errors = SubscriptionFormErrors(),
@@ -144,10 +154,10 @@ class SubscriptionViewModel(
         if (!current.isDeleteConfirmVisible) return false
 
         val deleted = repository.delete(editingId)
-        _screen.value = if (deleted) {
-            SubscriptionScreen.List
+        if (deleted) {
+            returnToList()
         } else {
-            current.copy(
+            _screen.value = current.copy(
                 isDeleteConfirmVisible = false,
                 generalError = "削除対象のサブスクが見つかりませんでした",
             )
@@ -167,6 +177,11 @@ class SubscriptionViewModel(
 
     /** 保存せずに一覧へ戻る。 */
     fun cancel() {
+        returnToList()
+    }
+
+    private fun returnToList() {
+        refreshToday()
         _screen.value = SubscriptionScreen.List
     }
 

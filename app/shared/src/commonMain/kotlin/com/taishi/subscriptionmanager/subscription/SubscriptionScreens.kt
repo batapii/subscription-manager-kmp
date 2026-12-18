@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,11 +61,14 @@ fun SubscriptionApp(
     val listState by viewModel.listState.collectAsStateWithLifecycle()
 
     when (val current = screen) {
-        SubscriptionScreen.List -> SubscriptionListScreen(
-            state = listState,
-            onAddClick = viewModel::startAdd,
-            onItemClick = viewModel::startEdit,
-        )
+        SubscriptionScreen.List -> {
+            LaunchedEffect(viewModel) { viewModel.refreshToday() }
+            SubscriptionListScreen(
+                state = listState,
+                onAddClick = viewModel::startAdd,
+                onItemClick = viewModel::startEdit,
+            )
+        }
 
         is SubscriptionScreen.Form -> {
             // フォーム画面での「戻る」は一覧に戻す（アプリを閉じない）
