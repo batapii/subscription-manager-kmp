@@ -14,6 +14,7 @@
 - 2026-12-15: 削除機能は「編集画面に削除ボタン＋確認ダイアログ」。次に作ってよい。スワイプは入れない。
 - 2026-12-16: 支払日が過ぎたときは「一覧の表示だけ進める」。保存してる日付は書き換えない。（code bot経由）
 - 2026-12-17: 「マージしていい」。16 → 17 の順で code がマージし、GitHub の main は 8bf0e73。（code bot経由）
+- 2026-12-18: 「マージしていい」。work/2026-12-18-list-display-next-payment を code がマージし、GitHub の main は abfb06e。（code bot経由）
 - それ以前: マージは「まだしない」、削除の形は未回答、だった。上の 12/15 の返事で更新。
 - Webの日本語フォント同梱は「入れていい」。このリポジトリには `NotoSansJP.ttf` がすでに入っている（origin/main の 1417c51 から）。重ねて入れない。
 - 作業は GitHub のリポジトリ構成に合わせる。
@@ -29,7 +30,7 @@
 ## マージの状態
 - `work/2026-12-14-github-base` と `work/2026-12-15-sort-by-next-payment`：code 側の main に入り、GitHub の main も 09f8c23。
 - `work/2026-12-16-next-payment-advance` と `work/2026-12-17-delete-button`：2026-12-17、code が main にマージして GitHub に push 済み（8bf0e73）。main の中身は 17 の先頭 3b87149 と同じ（2026-12-18 02:40 に差分なしを確認）。
-- `work/2026-12-18-list-display-next-payment`：17 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
+- `work/2026-12-18-list-display-next-payment`：2026-12-18、code が main にマージして GitHub に push 済み（abfb06e）。main の中身は 18 の先頭 5a466ee と同じ（2026-12-19 02:49 に差分なしを確認）。
 - `work/2026-12-19-resume-refresh-today`：18 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
 
 ## Claude使用回数（週は月曜始まり、夜勤分）
