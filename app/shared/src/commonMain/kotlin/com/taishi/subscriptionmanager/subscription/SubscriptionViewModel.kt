@@ -106,6 +106,10 @@ class SubscriptionViewModel(
         form.copy(nextPaymentDate = value) to errors.copy(nextPaymentDate = null)
     }
 
+    fun onPaymentMethodChange(value: String) = updateForm { form, errors ->
+        form.copy(paymentMethod = value) to errors.copy(paymentMethod = null)
+    }
+
     /**
      * 下書きを検証して保存する。成功したら一覧に戻り true を返す。
      * 検証エラーなどで保存できなければフォームにエラーを設定して false を返す。
