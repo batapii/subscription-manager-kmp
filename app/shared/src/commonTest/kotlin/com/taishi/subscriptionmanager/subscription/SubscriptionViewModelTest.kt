@@ -9,6 +9,30 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SubscriptionViewModelTest {
+    @Test
+    fun 一覧の変更は再起動後も残る() {
+        val store = InMemoryKeyValueStore()
+        fun restart() = newViewModel(PersistentSubscriptionRepository(store))
+        val vm = restart()
+        vm.startAdd()
+        vm.fillValidForm()
+        assertTrue(vm.save())
+        val item = vm.listState.value.items.single()
+
+        val editor = restart()
+        assertEquals(listOf(item), editor.listState.value.items)
+        editor.startEdit(item.id)
+        editor.onNameChange("音楽")
+        assertTrue(editor.save())
+
+        val deleter = restart()
+        assertEquals(listOf(item.copy(name = "音楽")), deleter.listState.value.items)
+        deleter.startEdit(item.id)
+        deleter.requestDelete()
+        assertTrue(deleter.confirmDelete())
+        assertTrue(restart().listState.value.items.isEmpty())
+    }
+
 
     private fun newViewModel(repository: SubscriptionRepository = InMemorySubscriptionRepository()) =
         SubscriptionViewModel(repository) { SimpleDate(2026, 12, 18) }
