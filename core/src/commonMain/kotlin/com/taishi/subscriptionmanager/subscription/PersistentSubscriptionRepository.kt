@@ -3,6 +3,7 @@ package com.taishi.subscriptionmanager.subscription
 interface KeyValueStore {
     fun getString(key: String): String?
     fun putString(key: String, value: String)
+    fun remove(key: String)
 }
 
 class InMemoryKeyValueStore : KeyValueStore {
@@ -12,6 +13,10 @@ class InMemoryKeyValueStore : KeyValueStore {
 
     override fun putString(key: String, value: String) {
         values[key] = value
+    }
+
+    override fun remove(key: String) {
+        values.remove(key)
     }
 }
 

@@ -56,7 +56,7 @@ object SubscriptionCodec {
         return SubscriptionSnapshot(items, nextId)
     }
 
-    private fun escape(value: String): String = buildString {
+    internal fun escape(value: String): String = buildString {
         for (c in value) {
             when (c) {
                 '\\' -> append("\\\\")
@@ -72,7 +72,7 @@ object SubscriptionCodec {
         }
     }
 
-    private fun unescape(value: String): String? = buildString {
+    internal fun unescape(value: String): String? = buildString {
         val chars = value.iterator()
         while (chars.hasNext()) {
             val c = chars.next()
