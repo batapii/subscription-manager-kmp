@@ -21,7 +21,7 @@
 
 ## 次の候補
 - （済 12-21）サブスク一覧のローカル保存（永続化：Android SharedPreferences / Web localStorage / iOS NSUserDefaults）
-- 入力中フォームの下書き保存（必要なら永続化基盤を使って追加）
+- （済 12-22）入力中フォームの下書き保存（新規追加フォームのローカル永続化）
 - 通貨対応（JPY以外の通貨と月額合計の表示方針）
 - （済 12-18）次回支払日の自動更新を一覧の表示につなぐ
 - （済 12-19）日付をまたいで画面を開きっぱなしのときの再計算（アプリ復帰時のフック）
@@ -36,10 +36,11 @@
 - `work/2026-12-19-resume-refresh-today`：18 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
 - `work/2026-12-20-payment-method`：19 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
 - `work/2026-12-21-local-persistence`：20 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
+- `work/2026-12-22-form-draft-persistence`：21 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
 
 ## Claude使用回数（週は月曜始まり、夜勤分）
 - 2026-12-14〜12-20の週：0回（12-20も未使用）
-- 2026-12-21〜12-27の週：0回（12-21も未使用）
+- 2026-12-21〜12-27の週：0回（12-21・12-22とも未使用）
 
 ## 作業ログ
 ### 2026-12-15（work/2026-12-15-sort-by-next-payment）使ったAI：Codex
@@ -99,3 +100,11 @@
 - Codexレビュー：初回レビューで必須修正2件（読み込み失敗・破損時の上書き保護、`nextId` 上限付近のオーバーフロー対策）＋推奨対応（制御文字エスケープ、`KeyValueStore` インターフェース整合）を反映し、再レビューで問題なしを確認。
 - テスト：:core に永続化・Codec テストを追加（各68件成功：jvm / Android host / js / wasmJs）。:app:shared に `PersistentSubscriptionRepository` 経由の再生成復元テストと `webTest` の `localStorage` テストを追加（js / wasmJs 各30件、Android host 29件すべて成功）。
 - 確認：`:core:allTests` / `:app:shared:allTests` / `:app:shared:testAndroidHostTest` / `:app:androidApp:assembleDebug` / `:app:webApp:wasmJsBrowserDistribution` すべて成功。Web をローカル配信してブラウザで確認：Netflix（月額 1,490円・2026-12-25・クレジットカード）を登録後にページをリロードしても同じ一覧と月額合計 1,490円がそのまま復元されることを確認（文字化け・アプリエラーなし、コンソールは favicon 404 とドライバ由来の WebGL 警告のみ）。
+### 2026-12-22（work/2026-12-22-form-draft-persistence）
+- 使用AI：Codex（実装・レビュー）
+- Mobbin参考：UI変更なし（フォーム下書き永続化のロジックとストア接続のみ）のため未使用。
+- :core：`KeyValueStore` に `remove(key)` を追加し、`SubscriptionCodec` のエスケープ処理をパッケージ内共通化。新規追加フォーム下書き用の `SubscriptionDraftStore` / `InMemorySubscriptionDraftStore` / `SubscriptionDraftCodec`（v1 TSV 形式、破損・未知版・不正周期は null）/ `PersistentSubscriptionDraftStore`（キー `subscription_manager.add_draft`、`runCatching` 保護、空フォーム保存時はクリア、削除失敗時は `pendingClear` で古い下書き復活を防止）を追加。
+- :app:shared：各プラットフォーム（Android SharedPreferences / Web localStorage / iOS NSUserDefaults）で `KeyValueStore` を共有して `PersistentSubscriptionDraftStore` を `SubscriptionViewModel` に接続。新規追加（`editingId == null`）の入力変更時に下書きを保存し、`startAdd()` で復元、保存成功・キャンセル時にクリア（編集画面の操作では新規下書きを上書き・削除しない）。
+- Codexレビュー：指摘6件（高1・中3・低2）のうち妥当な4件（位置引数互換性、削除失敗後の復活防止 `pendingClear`、`runCatching` 戻り値警告の解消、障害・互換テスト追加）を修正。残り2件（本登録書き込み失敗時の下書き残存は既存 `PersistentSubscriptionRepository` のメモリ成功仕様と重複登録防止のため見送り、`KeyValueStore.remove` はリポジトリ内完結のため維持）を判断のうえ見送り。
+- テスト：:core に `SubscriptionDraftStoreTest` を追加（jvm / Android host / js / wasmJs 各74件成功）、:app:shared に下書き復元・クリア・編集非干渉・位置引数互換・localStorage `remove` テストを追加（Android host 33件 / js 36件 / wasmJs 36件すべて成功、合計401件・失敗0・コンパイル警告0）。
+- 確認：`:core:allTests` / `:app:shared:allTests` / `:app:shared:testAndroidHostTest` / `:app:androidApp:assembleDebug` / `:app:webApp:wasmJsBrowserDistribution` すべて成功。Web をローカル配信してブラウザで確認：新規追加フォームで「YouTube Premium / 1280 / 月額 / 2026-12-28 / クレジットカード」を入力して保存せずリロード→再度「＋」で入力内容がそのまま復元され、「キャンセル」後に再度「＋」を開くと空フォームに戻ることを確認（文字化け・表示崩れ・エラーなし）。
