@@ -37,10 +37,11 @@
 - `work/2026-12-20-payment-method`：19 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
 - `work/2026-12-21-local-persistence`：20 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
 - `work/2026-12-22-form-draft-persistence`：21 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
+- `work/2026-12-23-next-payment-date-picker`：22 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
 
 ## Claude使用回数（週は月曜始まり、夜勤分）
 - 2026-12-14〜12-20の週：0回（12-20も未使用）
-- 2026-12-21〜12-27の週：0回（12-21・12-22とも未使用）
+- 2026-12-21〜12-27の週：0回（12-21〜12-23とも未使用）
 
 ## 作業ログ
 ### 2026-12-15（work/2026-12-15-sort-by-next-payment）使ったAI：Codex
@@ -108,3 +109,12 @@
 - Codexレビュー：指摘6件（高1・中3・低2）のうち妥当な4件（位置引数互換性、削除失敗後の復活防止 `pendingClear`、`runCatching` 戻り値警告の解消、障害・互換テスト追加）を修正。残り2件（本登録書き込み失敗時の下書き残存は既存 `PersistentSubscriptionRepository` のメモリ成功仕様と重複登録防止のため見送り、`KeyValueStore.remove` はリポジトリ内完結のため維持）を判断のうえ見送り。
 - テスト：:core に `SubscriptionDraftStoreTest` を追加（jvm / Android host / js / wasmJs 各74件成功）、:app:shared に下書き復元・クリア・編集非干渉・位置引数互換・localStorage `remove` テストを追加（Android host 33件 / js 36件 / wasmJs 36件すべて成功、合計401件・失敗0・コンパイル警告0）。
 - 確認：`:core:allTests` / `:app:shared:allTests` / `:app:shared:testAndroidHostTest` / `:app:androidApp:assembleDebug` / `:app:webApp:wasmJsBrowserDistribution` すべて成功。Web をローカル配信してブラウザで確認：新規追加フォームで「YouTube Premium / 1280 / 月額 / 2026-12-28 / クレジットカード」を入力して保存せずリロード→再度「＋」で入力内容がそのまま復元され、「キャンセル」後に再度「＋」を開くと空フォームに戻ることを確認（文字化け・表示崩れ・エラーなし）。
+
+### 2026-12-23（work/2026-12-23-next-payment-date-picker）
+- 使用AI：Codex（実装・レビュー・修正）
+- Mobbin参考：`search_screens` を実行したが「Mobbin MCP requires a paid plan」で取得不可だったため未使用のまま進行。
+- :core：`SimpleDate` に UTC 0時基準の `toEpochMillisUtc()` と `SimpleDate.fromEpochMillisUtc(epochMillis)` を追加（既存の日付インデックス計算を `fromDayIndex` として共通化、負のミリ秒は `floorDiv`、許容年 `1..9999` 外は `IllegalArgumentException`）。`SimpleDateTest` に正負・うるう年・時刻端数切り下げ・往復・範囲外例外のテストを追加。
+- :app:shared：`SubscriptionFormScreen` の次回支払日欄（手入力 `yyyy-MM-dd` は維持）の `trailingIcon` に「選択」ボタン（`contentDescription` 付き）を追加し、タップで Material3 の `DatePickerDialog` + `DatePicker` を開けるようにした。開くたびに現在の入力値（前後空白 `trim()` 済み、未入力・不正時は今日）を初期選択し、「決定」で `yyyy-MM-dd` を反映、「キャンセル」で元の値を維持。`showDatePicker` は `rememberSaveable` で画面回転にも対応。
+- Codexレビュー：高0・中2・低3の指摘のうち4点（`showDatePicker` の `rememberSaveable` 化、初期値パース時の `trim()` 統一、重複していた `parseOrNull` 削除、選択ボタンのアクセシビリティラベル追加）を修正し再ビルド・再テスト。残る低1（DatePicker の UI テスト）は未対応。
+- テスト：:core 各77件成功（jvm / Android host / js / wasmJs）、:app:shared（Android host 33件 / js 36件 / wasmJs 36件）すべて成功（合計413件・失敗0）。
+- 確認：`:core:allTests` / `:app:shared:allTests` / `:app:shared:testAndroidHostTest` / `:app:androidApp:assembleDebug` / `:app:webApp:wasmJsBrowserDistribution` すべて成功。Web をローカル配信してブラウザで確認：「＋」→次回支払日の「選択」→カレンダーで 12/25 を選び「決定」で `2026-12-25` が自動入力→再表示で 12/25 が選択された状態→別日を選んで「キャンセル」で `2026-12-25` 維持→Netflix 1,490円で保存し一覧に反映されることを確認（文字化け・レイアウト崩れなし。なおカレンダーの曜日・月見出しはブラウザロケール依存の標準表示）。
