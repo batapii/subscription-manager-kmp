@@ -10,6 +10,106 @@ import kotlin.test.assertTrue
 
 class SubscriptionViewModelTest {
     @Test
+    fun 検索と周期で絞り込むと表示分だけを集計し解除すると全件に戻る() {
+        val repo = InMemorySubscriptionRepository()
+        val date = SimpleDate(2026, 12, 25)
+        val video = repo.add(SubscriptionInput("動画", 800, BillingCycle.MONTHLY, date, "Visa"))
+        val music = repo.add(SubscriptionInput("音楽", 12000, BillingCycle.YEARLY, date, "Visa"))
+        val news = repo.add(SubscriptionInput("新聞", 500, BillingCycle.MONTHLY, date))
+        val vm = newViewModel(repo)
+        val initial = vm.listState.value
+        assertFalse(initial.isFiltered)
+
+        vm.onCycleFilterChange(BillingCycle.MONTHLY)
+        assertTrue(vm.listState.value.isFiltered)
+        assertEquals(listOf(video, news), vm.listState.value.items)
+        vm.onCycleFilterChange(null)
+        vm.onSearchQueryChange(" visa ")
+        assertTrue(vm.listState.value.isFiltered)
+        assertEquals(listOf(video, music), vm.listState.value.items)
+        assertEquals(1800L, vm.listState.value.monthlyTotalYen)
+
+        vm.onCycleFilterChange(BillingCycle.YEARLY)
+        assertEquals(
+            SubscriptionListState(listOf(music), 1000L, 3, " visa ", BillingCycle.YEARLY),
+            vm.listState.value,
+        )
+        vm.onSearchQueryChange("新聞")
+        assertEquals(0L, vm.listState.value.monthlyTotalYen)
+        assertEquals(3, vm.listState.value.totalCount)
+        assertTrue(vm.listState.value.items.isEmpty())
+        vm.clearFilters()
+        assertEquals(initial, vm.listState.value)
+    }
+
+    @Test
+    fun 空白だけの検索語はそのまま保持し一覧を絞り込まない() {
+        val repo = InMemorySubscriptionRepository()
+        repo.addVideo()
+        val vm = newViewModel(repo)
+        val initial = vm.listState.value
+
+        vm.onSearchQueryChange("  ")
+
+        val state = vm.listState.value
+        assertEquals("  ", state.searchQuery)
+        assertFalse(state.isFiltered)
+        assertEquals(initial.items, state.items)
+        assertEquals(initial.monthlyTotalYen, state.monthlyTotalYen)
+        assertEquals(initial.totalCount, state.totalCount)
+    }
+
+    @Test
+    fun 日付更新後も条件を保ち支払日順に並べ直す() {
+        var today = SimpleDate(2026, 12, 18)
+        val repo = InMemorySubscriptionRepository()
+        val first = repo.add(SubscriptionInput("動画A", 500, BillingCycle.MONTHLY, today))
+        val second = repo.add(SubscriptionInput("動画B", 700, BillingCycle.MONTHLY, SimpleDate(2026, 12, 20)))
+        repo.add(SubscriptionInput("音楽", 900, BillingCycle.MONTHLY, today))
+        repo.add(SubscriptionInput("動画C", 1200, BillingCycle.YEARLY, today))
+        val vm = SubscriptionViewModel(repo, { today })
+        vm.onSearchQueryChange("動画")
+        vm.onCycleFilterChange(BillingCycle.MONTHLY)
+        today = SimpleDate(2026, 12, 19)
+        vm.refreshToday()
+
+        val visible = listOf(second, first.copy(nextPaymentDate = SimpleDate(2027, 1, 18)))
+        assertEquals(SubscriptionListState(visible, 1200L, 4, "動画", BillingCycle.MONTHLY), vm.listState.value)
+    }
+
+    @Test
+    fun 追加と編集と削除のたびに同じ条件を適用する() {
+        val vm = newViewModel()
+        vm.onSearchQueryChange("動画")
+        vm.onCycleFilterChange(BillingCycle.MONTHLY)
+        fun checkList(count: Int, names: List<String>) {
+            val state = vm.listState.value
+            assertEquals("動画", state.searchQuery)
+            assertEquals(BillingCycle.MONTHLY, state.selectedCycle)
+            assertEquals(count, state.totalCount)
+            assertEquals(names, state.items.map { it.name })
+            assertEquals(1200L * names.size, state.monthlyTotalYen)
+        }
+
+        vm.startAdd()
+        vm.fillValidForm()
+        assertTrue(vm.save())
+        checkList(1, listOf("動画配信"))
+        vm.startEdit(vm.listState.value.items.single().id)
+        vm.onNameChange("音楽")
+        assertTrue(vm.save())
+        checkList(1, emptyList())
+        vm.startAdd()
+        vm.fillValidForm("動画A")
+        assertTrue(vm.save())
+        checkList(2, listOf("動画A"))
+        vm.startEdit(vm.listState.value.items.single().id)
+        vm.requestDelete()
+        assertTrue(vm.confirmDelete())
+        checkList(1, emptyList())
+    }
+
+    @Test
     fun 一覧の変更は再起動後も残る() {
         val store = InMemoryKeyValueStore()
         fun restart() = newViewModel(PersistentSubscriptionRepository(store))

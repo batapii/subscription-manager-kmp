@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -52,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -78,6 +80,9 @@ fun SubscriptionApp(
                 state = listState,
                 onAddClick = viewModel::startAdd,
                 onItemClick = viewModel::startEdit,
+                onSearchQueryChange = viewModel::onSearchQueryChange,
+                onCycleFilterChange = viewModel::onCycleFilterChange,
+                onClearFilters = viewModel::clearFilters,
             )
         }
 
@@ -107,6 +112,9 @@ fun SubscriptionListScreen(
     state: SubscriptionListState,
     onAddClick: () -> Unit,
     onItemClick: (Long) -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onCycleFilterChange: (BillingCycle?) -> Unit,
+    onClearFilters: () -> Unit,
 ) {
     Scaffold(
         topBar = { TopAppBar(title = { Text("サブスク一覧") }) },
@@ -119,31 +127,104 @@ fun SubscriptionListScreen(
             }
         },
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            MonthlyTotalCard(
-                totalYen = state.monthlyTotalYen,
-                count = state.items.size,
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-            )
-            if (state.items.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(32.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "まだサブスクが登録されていません。\n右下の「＋」から追加してください。",
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
+            // FAB に最後の行が隠れないよう下に余白を取る
+            contentPadding = PaddingValues(bottom = 88.dp),
+            verticalArrangement = if (state.items.isEmpty()) CenterEmptyState else Arrangement.Top,
+        ) {
+            item(key = "monthlyTotal") {
+                MonthlyTotalCard(
+                    totalYen = state.monthlyTotalYen,
+                    title = if (state.isFiltered) {
+                        "絞り込み月額合計（${state.items.size} / ${state.totalCount}件）"
+                    } else {
+                        "月額合計（${state.items.size}件）"
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                )
+            }
+            if (state.totalCount > 0 || state.isFiltered) {
+                item(key = "filters") {
+                    SubscriptionFilters(state, onSearchQueryChange, onCycleFilterChange)
+                }
+            }
+            if (state.totalCount == 0) {
+                item(key = "empty") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "まだサブスクが登録されていません。\n右下の「＋」から追加してください。",
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else if (state.items.isEmpty()) {
+                item(key = "noMatches") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("条件に一致するサブスクがありません。")
+                        TextButton(onClick = onClearFilters) { Text("絞り込みを解除") }
+                    }
                 }
             } else {
-                // FAB に最後の行が隠れないよう下に余白を取る
-                LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
-                    items(state.items, key = { it.id }) { item ->
-                        SubscriptionRow(item = item, onClick = { onItemClick(item.id) })
-                        HorizontalDivider()
-                    }
+                items(state.items, key = { it.id }) { item ->
+                    SubscriptionRow(item = item, onClick = { onItemClick(item.id) })
+                    HorizontalDivider()
+                }
+            }
+        }
+    }
+}
+
+/** 全項目が収まるときだけ、末尾の空状態をヘッダー下の空き領域の中央に置く。 */
+private object CenterEmptyState : Arrangement.Vertical {
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+        var top = 0
+        for (index in sizes.indices) {
+            outPositions[index] = top
+            top += sizes[index]
+        }
+        if (sizes.isNotEmpty()) {
+            outPositions[sizes.lastIndex] += (totalSize - top).coerceAtLeast(0) / 2
+        }
+    }
+}
+
+@Composable
+private fun SubscriptionFilters(
+    state: SubscriptionListState,
+    onSearchQueryChange: (String) -> Unit,
+    onCycleFilterChange: (BillingCycle?) -> Unit,
+) {
+    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        OutlinedTextField(
+            value = state.searchQuery,
+            onValueChange = onSearchQueryChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text("名前・支払い方法で検索") },
+            trailingIcon = if (state.searchQuery.isNotEmpty()) {
+                { TextButton(onClick = { onSearchQueryChange("") }) { Text("クリア") } }
+            } else {
+                null
+            },
+        )
+        val cycles = listOf(null, BillingCycle.MONTHLY, BillingCycle.YEARLY, BillingCycle.WEEKLY)
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            cycles.forEachIndexed { index, cycle ->
+                SegmentedButton(
+                    selected = state.selectedCycle == cycle,
+                    onClick = { onCycleFilterChange(cycle) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = cycles.size),
+                ) {
+                    Text(cycle?.label ?: "すべて")
                 }
             }
         }
@@ -151,13 +232,13 @@ fun SubscriptionListScreen(
 }
 
 @Composable
-private fun MonthlyTotalCard(totalYen: Long, count: Int, modifier: Modifier = Modifier) {
+private fun MonthlyTotalCard(totalYen: Long, title: String, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("月額合計（${count}件）", style = MaterialTheme.typography.titleSmall)
+            Text(title, style = MaterialTheme.typography.titleSmall)
             Text(formatYen(totalYen), style = MaterialTheme.typography.headlineMedium)
             Text(
                 "年額は÷12、週額は×52÷12 で月額に換算しています",
