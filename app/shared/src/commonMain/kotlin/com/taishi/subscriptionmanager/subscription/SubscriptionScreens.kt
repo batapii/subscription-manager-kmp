@@ -84,6 +84,7 @@ fun SubscriptionApp(
                 onAmountChange = viewModel::onAmountChange,
                 onCycleChange = viewModel::onCycleChange,
                 onNextPaymentDateChange = viewModel::onNextPaymentDateChange,
+                onPaymentMethodChange = viewModel::onPaymentMethodChange,
                 onSave = { viewModel.save() },
                 onDeleteClick = viewModel::requestDelete,
                 onDeleteConfirm = { viewModel.confirmDelete() },
@@ -164,7 +165,14 @@ private fun MonthlyTotalCard(totalYen: Long, count: Int, modifier: Modifier = Mo
 private fun SubscriptionRow(item: Subscription, onClick: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
-        supportingContent = { Text("次回支払日: ${item.nextPaymentDate}") },
+        supportingContent = {
+            Column {
+                Text("次回支払日: ${item.nextPaymentDate}")
+                if (item.paymentMethod.isNotBlank()) {
+                    Text("支払い方法: ${item.paymentMethod}")
+                }
+            }
+        },
         trailingContent = {
             Column(horizontalAlignment = Alignment.End) {
                 Text("${item.cycle.label} ${formatYen(item.amountYen)}", style = MaterialTheme.typography.bodyLarge)
@@ -189,6 +197,7 @@ fun SubscriptionFormScreen(
     onAmountChange: (String) -> Unit,
     onCycleChange: (BillingCycle) -> Unit,
     onNextPaymentDateChange: (String) -> Unit,
+    onPaymentMethodChange: (String) -> Unit,
     onSave: () -> Unit,
     onDeleteClick: () -> Unit,
     onDeleteConfirm: () -> Unit,
@@ -265,6 +274,17 @@ fun SubscriptionFormScreen(
                 singleLine = true,
                 isError = errors.nextPaymentDate != null,
                 supportingText = { Text(errors.nextPaymentDate ?: "yyyy-MM-dd 形式で入力") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = form.paymentMethod,
+                onValueChange = onPaymentMethodChange,
+                label = { Text("支払い方法（任意）") },
+                placeholder = { Text("例: クレジットカード / 口座振替") },
+                singleLine = true,
+                isError = errors.paymentMethod != null,
+                supportingText = { Text(errors.paymentMethod ?: "未入力でも保存できます") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 modifier = Modifier.fillMaxWidth(),
             )

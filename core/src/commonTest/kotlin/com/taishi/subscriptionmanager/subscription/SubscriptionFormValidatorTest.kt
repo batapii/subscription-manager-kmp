@@ -31,6 +31,33 @@ class SubscriptionFormValidatorTest {
         assertIs<SubscriptionValidationResult.Valid>(SubscriptionFormValidator.validate(form)).input
 
     @Test
+    fun 支払い方法が未入力か空白のみなら空文字になる() {
+        assertEquals("", inputOf(validForm).paymentMethod)
+        assertEquals("", inputOf(validForm.copy(paymentMethod = " 　\t ")).paymentMethod)
+    }
+
+    @Test
+    fun 支払い方法は前後の空白だけを除去する() {
+        assertEquals("口座振替", inputOf(validForm.copy(paymentMethod = "口座振替")).paymentMethod)
+        val input = inputOf(validForm.copy(paymentMethod = "  カード\n家族用  "))
+        assertEquals("カード\n家族用", input.paymentMethod)
+    }
+
+    @Test
+    fun 支払い方法は前後の空白を除いて50文字まで入力できる() {
+        val method = "あ".repeat(50)
+        assertEquals(method, inputOf(validForm.copy(paymentMethod = " $method ")).paymentMethod)
+        val errors = errorsOf(validForm.copy(paymentMethod = " ${method}い "))
+        assertEquals("支払い方法は50文字以内で入力してください", errors.paymentMethod)
+    }
+
+    @Test
+    fun 編集用フォームに支払い方法がコピーされる() {
+        val item = inputOf(validForm).toSubscription(1).copy(paymentMethod = "口座振替")
+        assertEquals("口座振替", SubscriptionForm.from(item).paymentMethod)
+    }
+
+    @Test
     fun 正常な入力は検証を通る() {
         val input = inputOf(validForm.copy(cycle = BillingCycle.YEARLY))
         assertEquals(
@@ -113,12 +140,13 @@ class SubscriptionFormValidatorTest {
 
     @Test
     fun 複数項目のエラーを同時に返す() {
-        val errors = errorsOf(SubscriptionForm(name = "", amount = "0", nextPaymentDate = "x"))
+        val errors = errorsOf(SubscriptionForm(amount = "0", nextPaymentDate = "x", paymentMethod = "あ".repeat(51)))
         assertEquals(
             SubscriptionFormErrors(
                 name = ERROR_NAME_REQUIRED,
                 amount = ERROR_AMOUNT_NOT_POSITIVE,
                 nextPaymentDate = ERROR_DATE_FORMAT,
+                paymentMethod = SubscriptionFormValidator.ERROR_PAYMENT_METHOD_TOO_LONG,
             ),
             errors,
         )

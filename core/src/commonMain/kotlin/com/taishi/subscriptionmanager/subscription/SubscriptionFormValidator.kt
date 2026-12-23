@@ -6,6 +6,7 @@ data class SubscriptionForm(
     val amount: String = "",
     val cycle: BillingCycle = BillingCycle.MONTHLY,
     val nextPaymentDate: String = "",
+    val paymentMethod: String = "",
 ) {
     companion object {
         /** 既存のサブスクから編集用フォームを作る。 */
@@ -14,6 +15,7 @@ data class SubscriptionForm(
             amount = subscription.amountYen.toString(),
             cycle = subscription.cycle,
             nextPaymentDate = subscription.nextPaymentDate.toString(),
+            paymentMethod = subscription.paymentMethod,
         )
     }
 }
@@ -23,8 +25,9 @@ data class SubscriptionFormErrors(
     val name: String? = null,
     val amount: String? = null,
     val nextPaymentDate: String? = null,
+    val paymentMethod: String? = null,
 ) {
-    val hasError: Boolean get() = name != null || amount != null || nextPaymentDate != null
+    val hasError: Boolean get() = name != null || amount != null || nextPaymentDate != null || paymentMethod != null
 }
 
 /** 検証結果。 */
@@ -38,6 +41,9 @@ object SubscriptionFormValidator {
     /** 名前の最大文字数。 */
     const val NAME_MAX_LENGTH = 50
 
+    /** 支払い方法の最大文字数。 */
+    const val PAYMENT_METHOD_MAX_LENGTH = 50
+
     /** 金額の上限（円）。 */
     const val AMOUNT_MAX_YEN = 10_000_000L
 
@@ -50,6 +56,7 @@ object SubscriptionFormValidator {
     const val ERROR_DATE_REQUIRED = "次回支払日を入力してください"
     const val ERROR_DATE_FORMAT = "次回支払日は yyyy-MM-dd 形式で入力してください（例: 2026-12-31）"
     const val ERROR_DATE_NOT_EXIST = "存在しない日付です"
+    const val ERROR_PAYMENT_METHOD_TOO_LONG = "支払い方法は${PAYMENT_METHOD_MAX_LENGTH}文字以内で入力してください"
 
     fun validate(form: SubscriptionForm): SubscriptionValidationResult {
         val name = form.name.trim()
@@ -92,7 +99,17 @@ object SubscriptionFormValidator {
             }
         }
 
-        val errors = SubscriptionFormErrors(name = nameError, amount = amountError, nextPaymentDate = dateError)
+        val paymentMethod = form.paymentMethod.trim()
+        val paymentMethodError = if (paymentMethod.length > PAYMENT_METHOD_MAX_LENGTH) {
+            ERROR_PAYMENT_METHOD_TOO_LONG
+        } else null
+
+        val errors = SubscriptionFormErrors(
+            name = nameError,
+            amount = amountError,
+            nextPaymentDate = dateError,
+            paymentMethod = paymentMethodError,
+        )
         if (errors.hasError) return SubscriptionValidationResult.Invalid(errors)
         return SubscriptionValidationResult.Valid(
             SubscriptionInput(
@@ -100,6 +117,7 @@ object SubscriptionFormValidator {
                 amountYen = amountYen!!,
                 cycle = form.cycle,
                 nextPaymentDate = date!!,
+                paymentMethod = paymentMethod,
             )
         )
     }

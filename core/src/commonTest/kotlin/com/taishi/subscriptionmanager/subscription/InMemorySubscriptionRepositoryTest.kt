@@ -12,6 +12,16 @@ class InMemorySubscriptionRepositoryTest {
         SubscriptionInput(name, 1000, BillingCycle.MONTHLY, SimpleDate(2026, 12, 25))
 
     @Test
+    fun 追加と更新で支払い方法が保持される() {
+        val repo = InMemorySubscriptionRepository()
+        val item = repo.add(input("動画配信").copy(paymentMethod = "口座振替"))
+        assertEquals("口座振替", repo.findById(item.id)?.paymentMethod)
+
+        assertTrue(repo.update(item.copy(paymentMethod = "クレジットカード")))
+        assertEquals("クレジットカード", repo.findById(item.id)?.paymentMethod)
+    }
+
+    @Test
     fun addは1から順に採番する() {
         val repo = InMemorySubscriptionRepository()
         val a = repo.add(input("A"))

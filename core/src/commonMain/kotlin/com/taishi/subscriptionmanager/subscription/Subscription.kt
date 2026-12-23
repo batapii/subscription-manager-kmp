@@ -17,6 +17,7 @@ data class Subscription(
     val amountYen: Long,
     val cycle: BillingCycle,
     val nextPaymentDate: SimpleDate,
+    val paymentMethod: String = "",
 )
 
 /** 次回支払日の昇順。同じ日付なら id の昇順。 */
@@ -29,7 +30,15 @@ data class SubscriptionInput(
     val amountYen: Long,
     val cycle: BillingCycle,
     val nextPaymentDate: SimpleDate,
+    val paymentMethod: String = "",
 ) {
     fun toSubscription(id: Long): Subscription =
-        Subscription(id = id, name = name, amountYen = amountYen, cycle = cycle, nextPaymentDate = nextPaymentDate)
+        Subscription(
+            id = id,
+            name = name,
+            amountYen = amountYen,
+            cycle = cycle,
+            nextPaymentDate = nextPaymentDate,
+            paymentMethod = paymentMethod,
+        )
 }

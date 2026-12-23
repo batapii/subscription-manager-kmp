@@ -24,6 +24,54 @@ class SubscriptionViewModelTest {
     }
 
     @Test
+    fun 支払い方法を指定して追加すると一覧に反映され編集で変更できる() {
+        val vm = newViewModel()
+        vm.startAdd()
+        vm.fillValidForm()
+        vm.onPaymentMethodChange(" 口座振替 ")
+        assertTrue(vm.save())
+        val item = vm.listState.value.items.single()
+        assertEquals("口座振替", item.paymentMethod)
+
+        vm.startEdit(item.id)
+        assertEquals("口座振替", vm.formScreen().form.paymentMethod)
+        vm.onPaymentMethodChange("クレジットカード")
+        assertTrue(vm.save())
+        assertEquals("クレジットカード", vm.listState.value.items.single().paymentMethod)
+    }
+
+    @Test
+    fun 支払い方法が長すぎると保存できず修正するとエラーが消える() {
+        val vm = newViewModel()
+        vm.startAdd()
+        vm.fillValidForm()
+        vm.onPaymentMethodChange("あ".repeat(51))
+        assertFalse(vm.save())
+        assertTrue(vm.listState.value.items.isEmpty())
+        assertEquals(SubscriptionFormValidator.ERROR_PAYMENT_METHOD_TOO_LONG, vm.formScreen().errors.paymentMethod)
+
+        vm.onPaymentMethodChange("口座振替")
+        assertNull(vm.formScreen().errors.paymentMethod)
+        assertTrue(vm.save())
+    }
+
+    @Test
+    fun 支払い方法の変更をキャンセルすると元の値が残る() {
+        val vm = newViewModel()
+        vm.startAdd()
+        vm.fillValidForm()
+        vm.onPaymentMethodChange("口座振替")
+        assertTrue(vm.save())
+
+        val id = vm.listState.value.items.single().id
+        vm.startEdit(id)
+        vm.onPaymentMethodChange("")
+        vm.cancel()
+        vm.startEdit(id)
+        assertEquals("口座振替", vm.formScreen().form.paymentMethod)
+    }
+
+    @Test
     fun 初期状態は空の一覧() {
         val vm = newViewModel()
         assertEquals(SubscriptionScreen.List, vm.screen.value)
@@ -42,6 +90,7 @@ class SubscriptionViewModelTest {
         assertEquals(SubscriptionScreen.List, vm.screen.value)
         assertEquals(1, vm.listState.value.items.size)
         assertEquals("動画配信", vm.listState.value.items.single().name)
+        assertEquals("", vm.listState.value.items.single().paymentMethod)
         assertEquals(1200, vm.listState.value.monthlyTotalYen)
     }
 

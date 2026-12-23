@@ -32,9 +32,10 @@
 - `work/2026-12-16-next-payment-advance` と `work/2026-12-17-delete-button`：2026-12-17、code が main にマージして GitHub に push 済み（8bf0e73）。main の中身は 17 の先頭 3b87149 と同じ（2026-12-18 02:40 に差分なしを確認）。
 - `work/2026-12-18-list-display-next-payment`：2026-12-18、code が main にマージして GitHub に push 済み（abfb06e）。main の中身は 18 の先頭 5a466ee と同じ（2026-12-19 02:49 に差分なしを確認）。
 - `work/2026-12-19-resume-refresh-today`：18 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
+- `work/2026-12-20-payment-method`：19 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
 
 ## Claude使用回数（週は月曜始まり、夜勤分）
-- 2026-12-14〜12-20の週：0回（12-19も未使用）
+- 2026-12-14〜12-20の週：0回（12-20も未使用）
 
 ## 作業ログ
 ### 2026-12-15（work/2026-12-15-sort-by-next-payment）使ったAI：Codex
@@ -76,3 +77,12 @@
 - Codexレビュー：高1（Web の `focus` 漏れ）、中4（`pageshow` 復帰、`EventListener` 型安全性、テスト拡充、同日重複再計算の抑制）、低2（`ListResume.kt` 分離、KDoc 調整）をすべて修正。低1（`:core` の `ListenerRegistration` 分離）はスコープ外で見送り。
 - テスト：ViewModel（同日スキップ・複数日経過・日付巻き戻し等）、Android host test 2本（`STARTED→RESUMED`・再復帰・解除後非発火）、Web test 2本（JS/WasmJs 両実行で `visibilitychange`/`focus`/`pageshow`/解除後非発火）を追加・拡充。全240件成功（core 165＋shared 75）。
 - 確認：`:core:allTests` / `:app:shared:allTests` / `:app:shared:testAndroidHostTest` / `:app:androidApp:assembleDebug` / `:app:webApp:wasmJsBrowserDistribution` すべて成功。Web をローカル配信してブラウザで確認：Netflix（月額 1,490円・次回支払日 2026-11-10）を追加→一覧は「2027-01-10」、月額合計 1,490円。別タブへ切り替えて戻っても崩れ・コンソールエラー 0 件。
+
+### 2026-12-20（work/2026-12-20-payment-method）使ったAI：Codex
+- 19 のブランチの上に切った。サブスクに「支払い方法（任意）」を登録・編集・一覧表示できるようにした。
+- Mobbin参考：`connectors/user-mobbin` の `search_screens` を呼んだが、有料プラン必須エラー（`Mobbin MCP requires a paid plan.`）で使えなかったため、ルールどおり理由を記録してそのまま進めた。
+- :core：`Subscription` / `SubscriptionInput` / `SubscriptionForm` / `SubscriptionFormErrors` に `paymentMethod: String = ""`（エラーは `String? = null`）を追加。`SubscriptionFormValidator` で前後空白を trim し、空・空白のみは `""` として有効、50文字超でエラー。
+- :app:shared：`SubscriptionViewModel` に `onPaymentMethodChange` を追加。フォームの次回支払日の下に「支払い方法（任意）」欄（プレースホルダー「例: クレジットカード / 口座振替」、補助テキスト「未入力でも保存できます」）を追加。一覧行は入力があるときだけ2行目に「支払い方法: …」を表示（未入力は従来どおり1行）。返事待ちの「進めた表示の印」は入れていない。
+- Codexレビュー：変更7ファイルを確認して指摘なし。
+- テスト：:core に5本（バリデーション4＋Repository 1）、:app:shared に3本（ViewModel）を追加。:core allTests 各60件（jvm/js/wasmJs/Android host）、:app:shared allTests・testAndroidHostTest 各28件すべて成功。
+- 確認：`:core:allTests` / `:app:shared:allTests` / `:app:shared:testAndroidHostTest` / `:app:androidApp:assembleDebug` / `:app:webApp:wasmJsBrowserDistribution` すべて成功。Web をローカル配信してブラウザで確認：Netflix（月額 1,490円・クレジットカード）は2行表示＆編集画面で復元、Spotify（月額 980円・未入力）は1行表示、月額合計 2,470円。文字化け・表示崩れなし（コンソールは favicon 404 のみ）。
