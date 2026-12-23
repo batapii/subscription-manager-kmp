@@ -37,12 +37,17 @@ interface SubscriptionRepository {
  * メモリ上だけに保持する実装。アプリを終了すると消える。
  * スレッドセーフではないので、メインスレッドからのみ使うこと。
  */
-class InMemorySubscriptionRepository(
-    initial: List<Subscription> = emptyList(),
+class InMemorySubscriptionRepository internal constructor(
+    initial: SubscriptionSnapshot,
+    private val onChange: (SubscriptionSnapshot) -> Unit,
 ) : SubscriptionRepository {
+    constructor(initial: List<Subscription> = emptyList()) : this(
+        SubscriptionSnapshot(initial, nextIdAfter(initial.maxOfOrNull { it.id } ?: 0L)),
+        {},
+    )
 
-    private var items: List<Subscription> = initial
-    private var nextId: Long = (initial.maxOfOrNull { it.id } ?: 0L) + 1
+    private var items = initial.items
+    private var nextId = initial.nextId
     private val listeners = mutableListOf<(List<Subscription>) -> Unit>()
 
     override fun getAll(): List<Subscription> = items
@@ -50,6 +55,7 @@ class InMemorySubscriptionRepository(
     override fun findById(id: Long): Subscription? = items.firstOrNull { it.id == id }
 
     override fun add(input: SubscriptionInput): Subscription {
+        check(nextId < Long.MAX_VALUE) { "Subscription IDs exhausted" }
         val created = input.toSubscription(nextId++)
         items = items + created
         notifyListeners()
@@ -79,7 +85,10 @@ class InMemorySubscriptionRepository(
     }
 
     private fun notifyListeners() {
+        onChange(SubscriptionSnapshot(items, nextId))
         // 通知中に登録解除されても問題ないようにコピーしてから回す
         listeners.toList().forEach { it(items) }
     }
 }
+
+internal fun nextIdAfter(id: Long): Long = if (id == Long.MAX_VALUE) id else id + 1

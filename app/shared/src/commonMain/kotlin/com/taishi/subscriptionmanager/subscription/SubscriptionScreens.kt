@@ -48,7 +48,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 
 /**
  * サブスク管理のルート。ViewModel の画面状態に応じて一覧とフォームを切り替える。
@@ -56,7 +55,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
  */
 @Composable
 fun SubscriptionApp(
-    viewModel: SubscriptionViewModel = viewModel { SubscriptionViewModel(InMemorySubscriptionRepository()) },
+    viewModel: SubscriptionViewModel = subscriptionViewModel(),
 ) {
     val screen by viewModel.screen.collectAsStateWithLifecycle()
     val listState by viewModel.listState.collectAsStateWithLifecycle()
