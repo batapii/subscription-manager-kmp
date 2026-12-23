@@ -19,25 +19,10 @@ data class SimpleDate(val year: Int, val month: Int, val day: Int) : Comparable<
         "${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"
 
     /** 指定した日数を加える。負の値ならその日数だけ戻る。 */
-    fun plusDays(days: Int): SimpleDate {
-        val target = dayIndex().toLong() + days
-        require(target >= 0 && target < daysBeforeYear(MAX_YEAR + 1)) { "日付が範囲外です" }
+    fun plusDays(days: Int): SimpleDate = fromDayIndex(dayIndex().toLong() + days)
 
-        // 元日が target 以前になる最後の年を探す。
-        var year = MIN_YEAR
-        var upper = MAX_YEAR + 1
-        while (upper - year > 1) {
-            val mid = (year + upper) / 2
-            if (daysBeforeYear(mid) <= target) year = mid else upper = mid
-        }
-        var remaining = target.toInt() - daysBeforeYear(year)
-        var month = 1
-        while (remaining >= daysInMonth(year, month)) {
-            remaining -= daysInMonth(year, month)
-            month++
-        }
-        return SimpleDate(year, month, remaining + 1)
-    }
+    /** この日の UTC 0 時を Unix エポックからのミリ秒で返す。 */
+    fun toEpochMillisUtc(): Long = (dayIndex() - EPOCH_DAY_INDEX) * MILLIS_PER_DAY
 
     /** 1 年 1 月 1 日を 0 とした経過日数。 */
     internal fun dayIndex(): Int {
@@ -64,6 +49,32 @@ data class SimpleDate(val year: Int, val month: Int, val day: Int) : Comparable<
     }
 
     companion object {
+        private const val MILLIS_PER_DAY = 86_400_000L
+        private val EPOCH_DAY_INDEX = daysBeforeYear(1970)
+
+        /** Unix エポックからのミリ秒が属する UTC の日付を返す。 */
+        fun fromEpochMillisUtc(epochMillis: Long): SimpleDate =
+            fromDayIndex(epochMillis.floorDiv(MILLIS_PER_DAY) + EPOCH_DAY_INDEX)
+
+        private fun fromDayIndex(target: Long): SimpleDate {
+            require(target >= 0 && target < daysBeforeYear(MAX_YEAR + 1)) { "日付が範囲外です" }
+
+            // 元日が target 以前になる最後の年を探す。
+            var year = MIN_YEAR
+            var upper = MAX_YEAR + 1
+            while (upper - year > 1) {
+                val mid = (year + upper) / 2
+                if (daysBeforeYear(mid) <= target) year = mid else upper = mid
+            }
+            var remaining = target.toInt() - daysBeforeYear(year)
+            var month = 1
+            while (remaining >= daysInMonth(year, month)) {
+                remaining -= daysInMonth(year, month)
+                month++
+            }
+            return SimpleDate(year, month, remaining + 1)
+        }
+
         private fun daysBeforeYear(year: Int): Int {
             val years = year - 1
             return years * 365 + years / 4 - years / 100 + years / 400

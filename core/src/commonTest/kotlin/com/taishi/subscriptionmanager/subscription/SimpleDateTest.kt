@@ -10,6 +10,39 @@ import kotlin.test.assertTrue
 class SimpleDateTest {
 
     @Test
+    fun UTCの午前0時と日付を相互変換できる() {
+        val cases = listOf(
+            SimpleDate(1, 1, 1) to -62_135_596_800_000L,
+            SimpleDate(1900, 3, 1) to -2_203_891_200_000L,
+            SimpleDate(1969, 12, 31) to -86_400_000L,
+            SimpleDate(1970, 1, 1) to 0L,
+            SimpleDate(1970, 1, 2) to 86_400_000L,
+            SimpleDate(2000, 2, 29) to 951_782_400_000L,
+            SimpleDate(2024, 2, 29) to 1_709_164_800_000L,
+            SimpleDate(9999, 12, 31) to 253_402_214_400_000L,
+        )
+        for ((date, millis) in cases) {
+            assertEquals(millis, date.toEpochMillisUtc())
+            assertEquals(date, SimpleDate.fromEpochMillisUtc(millis))
+        }
+    }
+
+    @Test
+    fun 時刻部分はUTCの日付に切り下げる() {
+        assertEquals(SimpleDate(1969, 12, 30), SimpleDate.fromEpochMillisUtc(-86_400_001L))
+        assertEquals(SimpleDate(1969, 12, 31), SimpleDate.fromEpochMillisUtc(-1L))
+        assertEquals(SimpleDate(1970, 1, 1), SimpleDate.fromEpochMillisUtc(86_399_999L))
+        assertEquals(SimpleDate(9999, 12, 31), SimpleDate.fromEpochMillisUtc(253_402_300_799_999L))
+    }
+
+    @Test
+    fun 範囲外のミリ秒は日付に変換できない() {
+        for (millis in listOf(Long.MIN_VALUE, -62_135_596_800_001L, 253_402_300_800_000L, Long.MAX_VALUE)) {
+            assertFailsWith<IllegalArgumentException> { SimpleDate.fromEpochMillisUtc(millis) }
+        }
+    }
+
+    @Test
     fun 正しい日付を解析できる() {
         assertEquals(SimpleDate(2026, 12, 13), SimpleDate.parse("2026-12-13"))
         assertEquals(SimpleDate(2026, 1, 1), SimpleDate.parse("2026-01-01"))
