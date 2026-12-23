@@ -56,15 +56,21 @@ class SubscriptionViewModel(
     private val _screen = MutableStateFlow<SubscriptionScreen>(SubscriptionScreen.List)
     val screen: StateFlow<SubscriptionScreen> = _screen.asStateFlow()
 
+    private var lastRenderedDate: SimpleDate? = null
+
     // 登録時に現在の一覧で 1 回呼ばれるので、初期値もここで入る
     private val registration = repository.observe(::updateListState)
 
     fun refreshToday() {
-        updateListState(repository.getAll())
+        val today = todayProvider()
+        if (today == lastRenderedDate) return
+        renderList(repository.getAll(), today)
     }
 
-    private fun updateListState(items: List<Subscription>) {
-        val today = todayProvider()
+    private fun updateListState(items: List<Subscription>) = renderList(items, todayProvider())
+
+    private fun renderList(items: List<Subscription>, today: SimpleDate) {
+        lastRenderedDate = today
         _listState.value = SubscriptionListState(
             items = items.map { item ->
                 item.copy(nextPaymentDate = item.nextPaymentOnOrAfter(today))

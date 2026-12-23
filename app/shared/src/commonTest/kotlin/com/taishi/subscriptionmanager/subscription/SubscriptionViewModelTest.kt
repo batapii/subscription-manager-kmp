@@ -135,6 +135,27 @@ class SubscriptionViewModelTest {
     }
 
     @Test
+    fun 同日の復帰では一覧を再取得せず保存と削除は反映する() {
+        val storage = InMemorySubscriptionRepository()
+        var reads = 0
+        val repo = object : SubscriptionRepository by storage {
+            override fun getAll(): List<Subscription> {
+                reads++
+                return storage.getAll()
+            }
+        }
+        val vm = newViewModel(repo)
+        val item = repo.add(SubscriptionInput("動画", 1200, BillingCycle.MONTHLY, SimpleDate(2026, 12, 18)))
+        val state = vm.listState.value
+        assertEquals(listOf(item), state.items)
+        repeat(2) { vm.refreshToday() }
+        assertEquals(0, reads)
+        assertEquals(state, vm.listState.value)
+        repo.delete(item.id)
+        assertTrue(vm.listState.value.items.isEmpty())
+    }
+
+    @Test
     fun 日付が変わったら保存値を変えずに表示日と並び順を更新する() {
         var today = SimpleDate(2026, 12, 18)
         val repo = InMemorySubscriptionRepository()
@@ -149,7 +170,30 @@ class SubscriptionViewModelTest {
 
         val advanced = video.copy(nextPaymentDate = SimpleDate(2027, 1, 18))
         assertEquals(listOf(music, advanced), vm.listState.value.items)
+        assertEquals(2000L, vm.listState.value.monthlyTotalYen)
+
+        val refreshed = vm.listState.value
+        vm.refreshToday()
+        assertEquals(refreshed, vm.listState.value)
+
+        today = SimpleDate(2027, 2, 20)
+        vm.refreshToday()
+        assertEquals(
+            listOf(
+                music.copy(nextPaymentDate = SimpleDate(2027, 2, 25)),
+                video.copy(nextPaymentDate = SimpleDate(2027, 3, 18)),
+            ),
+            vm.listState.value.items,
+        )
         assertEquals(stored, repo.getAll())
+        vm.startEdit(video.id)
+        assertEquals("2026-12-18", vm.formScreen().form.nextPaymentDate)
+
+        today = SimpleDate(2026, 12, 17)
+        vm.refreshToday()
+        assertEquals(listOf(video, music), vm.listState.value.items)
+        assertEquals(stored, repo.getAll())
+        assertEquals("2026-12-18", vm.formScreen().form.nextPaymentDate)
     }
 
     @Test
