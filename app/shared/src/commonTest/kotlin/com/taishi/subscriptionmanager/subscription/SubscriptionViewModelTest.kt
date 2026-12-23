@@ -33,9 +33,24 @@ class SubscriptionViewModelTest {
         assertTrue(restart().listState.value.items.isEmpty())
     }
 
+    @Test
+    fun 第2位置引数で指定した日付を支払日の繰り上げに使う() {
+        val repo = InMemorySubscriptionRepository()
+        repo.add(SubscriptionInput("動画", 1200, BillingCycle.MONTHLY, SimpleDate(2026, 12, 17)))
 
-    private fun newViewModel(repository: SubscriptionRepository = InMemorySubscriptionRepository()) =
-        SubscriptionViewModel(repository) { SimpleDate(2026, 12, 18) }
+        val vm = SubscriptionViewModel(repo, { SimpleDate(2026, 12, 18) })
+
+        assertEquals(SimpleDate(2027, 1, 17), vm.listState.value.items.single().nextPaymentDate)
+    }
+
+    private fun newViewModel(
+        repository: SubscriptionRepository = InMemorySubscriptionRepository(),
+        draftStore: SubscriptionDraftStore = InMemorySubscriptionDraftStore(),
+    ) = SubscriptionViewModel(
+        repository = repository,
+        todayProvider = { SimpleDate(2026, 12, 18) },
+        draftStore = draftStore,
+    )
 
     private fun SubscriptionViewModel.formScreen(): SubscriptionScreen.Form =
         assertIs<SubscriptionScreen.Form>(screen.value)
@@ -235,7 +250,7 @@ class SubscriptionViewModelTest {
         val video = repo.add(SubscriptionInput("動画", 1200, BillingCycle.MONTHLY, today))
         val music = repo.add(SubscriptionInput("音楽", 800, BillingCycle.MONTHLY, SimpleDate(2026, 12, 25)))
         val stored = repo.getAll().toList()
-        val vm = SubscriptionViewModel(repo) { today }
+        val vm = SubscriptionViewModel(repo, todayProvider = { today })
         assertEquals(listOf(video, music), vm.listState.value.items)
 
         today = SimpleDate(2026, 12, 19)
@@ -436,5 +451,69 @@ class SubscriptionViewModelTest {
         assertFalse(vm.confirmDelete())
         assertFalse(vm.formScreen().isDeleteConfirmVisible)
         assertEquals("削除対象のサブスクが見つかりませんでした", vm.formScreen().generalError)
+    }
+
+    @Test
+    fun 検証失敗後も別のViewModelで下書きを復元でき保存成功で消える() {
+        val store = InMemoryKeyValueStore()
+        fun restart() = newViewModel(draftStore = PersistentSubscriptionDraftStore(store))
+        val vm = restart()
+        vm.startAdd()
+        vm.onNameChange("音楽")
+        vm.onAmountChange("12")
+        vm.onCycleChange(BillingCycle.YEARLY)
+        vm.onNextPaymentDateChange("2026-")
+        vm.onPaymentMethodChange("カード")
+        assertFalse(vm.save())
+
+        val restored = restart()
+        restored.startAdd()
+        assertEquals(vm.formScreen().form, restored.formScreen().form)
+        restored.onNextPaymentDateChange("2026-12-25")
+        assertTrue(restored.save())
+        assertNull(store.getString(SUBSCRIPTION_ADD_DRAFT_KEY))
+    }
+
+    @Test
+    fun キャンセルと戻る操作と全入力の消去で下書きが消える() {
+        val drafts = InMemorySubscriptionDraftStore()
+        val vm = newViewModel(draftStore = drafts)
+        vm.startAdd()
+        vm.onNameChange("動画")
+        assertNotNull(drafts.load())
+        vm.onNameChange("")
+        assertNull(drafts.load())
+        vm.onAmountChange("1")
+        assertNotNull(drafts.load())
+        vm.cancel()
+        assertNull(drafts.load())
+        vm.startAdd()
+        vm.onCycleChange(BillingCycle.YEARLY)
+        assertNotNull(drafts.load())
+        vm.back()
+        assertNull(drafts.load())
+    }
+
+    @Test
+    fun 編集の入力と保存とキャンセルと削除は新規下書きに影響しない() {
+        val repo = InMemorySubscriptionRepository()
+        val item = repo.add(SubscriptionInput("動画", 500, BillingCycle.MONTHLY, SimpleDate(2026, 12, 25)))
+        val drafts = InMemorySubscriptionDraftStore()
+        val draft = SubscriptionForm(name = "音楽")
+        drafts.save(draft)
+        val vm = newViewModel(repo, drafts)
+        vm.startEdit(item.id)
+        vm.fillValidForm()
+        assertEquals(draft, drafts.load())
+        assertTrue(vm.save())
+        assertEquals(draft, drafts.load())
+        vm.startEdit(item.id)
+        vm.onPaymentMethodChange("カード")
+        vm.cancel()
+        assertEquals(draft, drafts.load())
+        vm.startEdit(item.id)
+        vm.requestDelete()
+        assertTrue(vm.confirmDelete())
+        assertEquals(draft, drafts.load())
     }
 }

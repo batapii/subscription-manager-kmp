@@ -7,10 +7,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
-internal actual fun rememberSubscriptionRepository(): SubscriptionRepository {
+internal actual fun rememberKeyValueStore(): KeyValueStore {
     val context = LocalContext.current.applicationContext
     return remember(context) {
-        PersistentSubscriptionRepository(PreferencesStore(context))
+        PreferencesStore(context)
     }
 }
 
@@ -23,5 +23,9 @@ private class PreferencesStore(context: Context) : KeyValueStore {
 
     override fun putString(key: String, value: String) {
         preferences.edit().putString(key, value).apply()
+    }
+
+    override fun remove(key: String) {
+        preferences.edit().remove(key).apply()
     }
 }

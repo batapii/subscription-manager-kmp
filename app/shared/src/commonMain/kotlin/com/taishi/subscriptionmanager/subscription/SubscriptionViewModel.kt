@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 
 /** 一覧画面に表示する内容。 */
 data class SubscriptionListState(
@@ -48,6 +48,7 @@ sealed interface SubscriptionScreen {
 class SubscriptionViewModel(
     private val repository: SubscriptionRepository,
     private val todayProvider: () -> SimpleDate = ::currentLocalDate,
+    private val draftStore: SubscriptionDraftStore = InMemorySubscriptionDraftStore(),
 ) : ViewModel() {
 
     private val _listState = MutableStateFlow(SubscriptionListState())
@@ -81,7 +82,7 @@ class SubscriptionViewModel(
 
     /** 追加画面を開く。 */
     fun startAdd() {
-        _screen.value = SubscriptionScreen.Form(editingId = null, form = SubscriptionForm())
+        _screen.value = SubscriptionScreen.Form(editingId = null, form = draftStore.load() ?: SubscriptionForm())
     }
 
     /** 編集画面を開く。id が見つからなければ何もしない。 */
@@ -127,6 +128,7 @@ class SubscriptionViewModel(
                 val editingId = current.editingId
                 val saved = if (editingId == null) {
                     repository.add(result.input)
+                    draftStore.clear()
                     true
                 } else {
                     repository.update(result.input.toSubscription(editingId))
@@ -187,6 +189,8 @@ class SubscriptionViewModel(
 
     /** 保存せずに一覧へ戻る。 */
     fun cancel() {
+        val current = _screen.value
+        if (current is SubscriptionScreen.Form && !current.isEditing) draftStore.clear()
         returnToList()
     }
 
@@ -202,10 +206,11 @@ class SubscriptionViewModel(
     private inline fun updateForm(
         transform: (SubscriptionForm, SubscriptionFormErrors) -> Pair<SubscriptionForm, SubscriptionFormErrors>,
     ) {
-        _screen.update { screen ->
-            if (screen !is SubscriptionScreen.Form) return@update screen
+        val updated = _screen.updateAndGet { screen ->
+            if (screen !is SubscriptionScreen.Form) return@updateAndGet screen
             val (form, errors) = transform(screen.form, screen.errors)
             screen.copy(form = form, errors = errors)
         }
+        if (updated is SubscriptionScreen.Form && !updated.isEditing) draftStore.save(updated.form)
     }
 }
