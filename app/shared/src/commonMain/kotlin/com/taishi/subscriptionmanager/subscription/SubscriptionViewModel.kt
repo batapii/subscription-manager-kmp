@@ -10,9 +10,16 @@ import kotlinx.coroutines.flow.updateAndGet
 data class SubscriptionListState(
     /** 一覧用に次回支払日を今日以降に進めたコピー。表示日、id の昇順。 */
     val items: List<Subscription> = emptyList(),
-    /** 月額換算の合計（円）。 */
+    /** 表示中のサブスクの月額換算の合計（円）。 */
     val monthlyTotalYen: Long = 0,
-)
+    /** 絞り込み前の全登録件数。 */
+    val totalCount: Int = items.size,
+    val searchQuery: String = "",
+    /** null ならすべての周期を表示する。 */
+    val selectedCycle: BillingCycle? = null,
+) {
+    val isFiltered: Boolean get() = searchQuery.isNotBlank() || selectedCycle != null
+}
 
 /** 今表示している画面。ナビゲーションライブラリは使わず、この状態で切り替える。 */
 sealed interface SubscriptionScreen {
@@ -59,8 +66,28 @@ class SubscriptionViewModel(
 
     private var lastRenderedDate: SimpleDate? = null
 
+    private var searchQuery = ""
+    private var selectedCycle: BillingCycle? = null
+
     // 登録時に現在の一覧で 1 回呼ばれるので、初期値もここで入る
     private val registration = repository.observe(::updateListState)
+
+    fun onSearchQueryChange(value: String) {
+        searchQuery = value
+        updateListState(repository.getAll())
+    }
+
+    fun onCycleFilterChange(cycle: BillingCycle?) {
+        selectedCycle = cycle
+        updateListState(repository.getAll())
+    }
+
+    /** 検索語と周期の指定をまとめて解除する。 */
+    fun clearFilters() {
+        searchQuery = ""
+        selectedCycle = null
+        updateListState(repository.getAll())
+    }
 
     fun refreshToday() {
         val today = todayProvider()
@@ -72,11 +99,15 @@ class SubscriptionViewModel(
 
     private fun renderList(items: List<Subscription>, today: SimpleDate) {
         lastRenderedDate = today
+        val visibleItems = items.map { item ->
+            item.copy(nextPaymentDate = item.nextPaymentOnOrAfter(today))
+        }.sortedByNextPayment().filterSubscriptions(searchQuery, selectedCycle)
         _listState.value = SubscriptionListState(
-            items = items.map { item ->
-                item.copy(nextPaymentDate = item.nextPaymentOnOrAfter(today))
-            }.sortedByNextPayment(),
-            monthlyTotalYen = monthlyTotalYen(items),
+            items = visibleItems,
+            monthlyTotalYen = monthlyTotalYen(visibleItems),
+            totalCount = items.size,
+            searchQuery = searchQuery,
+            selectedCycle = selectedCycle,
         )
     }
 

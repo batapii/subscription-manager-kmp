@@ -18,14 +18,17 @@
 - それ以前: マージは「まだしない」、削除の形は未回答、だった。上の 12/15 の返事で更新。
 - Webの日本語フォント同梱は「入れていい」。このリポジトリには `NotoSansJP.ttf` がすでに入っている（origin/main の 1417c51 から）。重ねて入れない。
 - 作業は GitHub のリポジトリ構成に合わせる。
+- 2026-12-23: 「19〜23日の5本ともマージしていい」。code が 19→20→21→22→23 の順にマージして GitHub の main に push 済み（0ef9163）。main の中身は 23 の先頭 9273752 と同じ（2026-12-24 02:44 に差分なしを確認）。（code bot経由）
+- 2026-12-23: 「印を出す」。一覧で日付を進めて表示してる行に小さな印を出す。返事待ちではなくなったので、次に作ってよい。（code bot経由）
+- 2026-12-23: 「通貨に対応して、月額合計は通貨ごとに分けて表示していい」。対応する通貨の種類は Tai からまだ指定がない。code の仮の案は円・米ドル・ユーロの3つで、Tai の決定ではない。（code bot経由）
 
 ## 次の候補
 - （済 12-21）サブスク一覧のローカル保存（永続化：Android SharedPreferences / Web localStorage / iOS NSUserDefaults）
 - （済 12-22）入力中フォームの下書き保存（新規追加フォームのローカル永続化）
-- 通貨対応（JPY以外の通貨と月額合計の表示方針）
+- 通貨対応（12/23に「通貨に対応して、月額合計は通貨ごとに分けて表示していい」。対応する通貨の種類は未指定）
 - （済 12-18）次回支払日の自動更新を一覧の表示につなぐ
 - （済 12-19）日付をまたいで画面を開きっぱなしのときの再計算（アプリ復帰時のフック）
-- 一覧で「進めた表示」だと分かる小さな印を出すか（要相談の候補）
+- 一覧で「進めた表示」だと分かる小さな印を出す（12/23に「印を出す」と決まった。未実装）
 - 一覧行の「月あたり」表示のUIテスト（Codexレビューの低優先指摘、未対応）
 - 要確認：Web版のフォームで入力中にフォーカスが別の欄へ飛ぶことがあった（2026-12-15の表示確認時。自動操作のせいかもしれない）
 
@@ -33,15 +36,12 @@
 - `work/2026-12-14-github-base` と `work/2026-12-15-sort-by-next-payment`：code 側の main に入り、GitHub の main も 09f8c23。
 - `work/2026-12-16-next-payment-advance` と `work/2026-12-17-delete-button`：2026-12-17、code が main にマージして GitHub に push 済み（8bf0e73）。main の中身は 17 の先頭 3b87149 と同じ（2026-12-18 02:40 に差分なしを確認）。
 - `work/2026-12-18-list-display-next-payment`：2026-12-18、code が main にマージして GitHub に push 済み（abfb06e）。main の中身は 18 の先頭 5a466ee と同じ（2026-12-19 02:49 に差分なしを確認）。
-- `work/2026-12-19-resume-refresh-today`：18 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
-- `work/2026-12-20-payment-method`：19 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
-- `work/2026-12-21-local-persistence`：20 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
-- `work/2026-12-22-form-draft-persistence`：21 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
-- `work/2026-12-23-next-payment-date-picker`：22 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
+- `work/2026-12-19-resume-refresh-today` 〜 `work/2026-12-23-next-payment-date-picker`：2026-12-23、code が 19→23 の順で main にマージして GitHub に push 済み（0ef9163）。main の中身は 23 の先頭 9273752 と同じ（2026-12-24 02:44 に差分なしを確認）。
+- `work/2026-12-24-search-cycle-filter`：23 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
 
 ## Claude使用回数（週は月曜始まり、夜勤分）
 - 2026-12-14〜12-20の週：0回（12-20も未使用）
-- 2026-12-21〜12-27の週：0回（12-21〜12-23とも未使用）
+- 2026-12-21〜12-27の週：0回（12-21〜12-24とも未使用）
 
 ## 作業ログ
 ### 2026-12-15（work/2026-12-15-sort-by-next-payment）使ったAI：Codex
@@ -118,3 +118,11 @@
 - Codexレビュー：高0・中2・低3の指摘のうち4点（`showDatePicker` の `rememberSaveable` 化、初期値パース時の `trim()` 統一、重複していた `parseOrNull` 削除、選択ボタンのアクセシビリティラベル追加）を修正し再ビルド・再テスト。残る低1（DatePicker の UI テスト）は未対応。
 - テスト：:core 各77件成功（jvm / Android host / js / wasmJs）、:app:shared（Android host 33件 / js 36件 / wasmJs 36件）すべて成功（合計413件・失敗0）。
 - 確認：`:core:allTests` / `:app:shared:allTests` / `:app:shared:testAndroidHostTest` / `:app:androidApp:assembleDebug` / `:app:webApp:wasmJsBrowserDistribution` すべて成功。Web をローカル配信してブラウザで確認：「＋」→次回支払日の「選択」→カレンダーで 12/25 を選び「決定」で `2026-12-25` が自動入力→再表示で 12/25 が選択された状態→別日を選んで「キャンセル」で `2026-12-25` 維持→Netflix 1,490円で保存し一覧に反映されることを確認（文字化け・レイアウト崩れなし。なおカレンダーの曜日・月見出しはブラウザロケール依存の標準表示）。
+
+### 2026-12-24（work/2026-12-24-search-cycle-filter）
+- 使用AI：Codex（実装・レビュー）
+- Mobbin参考：Mobbin MCP が有料プラン要エラー（requires a paid plan）を返したため取得できず未使用。
+- :core：`SubscriptionFilter.kt` に `List<Subscription>.filterSubscriptions(query, cycle)` を追加（`query.trim()` で名前・支払い方法の大小文字無視部分一致、`cycle` 指定時は周期一致）。`SubscriptionFilterTest` 8件を追加。
+- :app:shared：`SubscriptionListState` に `totalCount` / `searchQuery` / `selectedCycle` / `isFiltered` を追加し、`SubscriptionViewModel` に `onSearchQueryChange` / `onCycleFilterChange` / `clearFilters` を実装（絞り込み条件は編集往復・`refreshToday()` 後も維持、`monthlyTotalYen` は表示中アイテムの合計）。`SubscriptionScreens.kt` に検索欄（「名前・支払い方法で検索」＋クリアボタン）、周期フィルタ（すべて／月額／年額／週額）、絞り込み中の月額合計見出し（「絞り込み月額合計（X / Y件）」）、一致なし時の空状態＋「絞り込みを解除」ボタンを追加。`SubscriptionViewModelTest` にテスト4件追加。
+- Codexレビュー：中1件（合計カードと検索・フィルタ欄を固定 Column にしており横画面やキーボード表示時に結果へ届かなくなる懸念）→ 全体を1つの `LazyColumn` に統合して `imePadding()` と `CenterEmptyState` を導入。低1件（空白のみ検索語のViewModelテスト不足）→ テスト1件追加。
+- 確認：`:core:allTests`（jvm/js/wasmJs/AndroidHost 各85件）/ `:app:shared:allTests`（js/wasmJs 各40件）/ `:app:shared:testAndroidHostTest`（37件）/ `:app:androidApp:assembleDebug` / `:app:webApp:wasmJsBrowserDistribution` すべて成功（テスト計457件）。Web をローカル配信してブラウザで確認：空状態中央表示→Netflix（月額 1,490円・クレジットカード）と Amazon Prime（年額 5,900円・PayPay）登録→「月額合計（2件）1,982円」→「年額」絞り込みで Amazon Prime のみ＆「絞り込み月額合計（1 / 2件）492円」→「PayPay」検索で Amazon Prime のみ→「zzz」検索で一致なし表示→「絞り込みを解除」で全件復帰まで確認（文字化け・レイアウト崩れなし）。
