@@ -28,7 +28,7 @@
 - 通貨対応（12/23に「通貨に対応して、月額合計は通貨ごとに分けて表示していい」。対応する通貨の種類は未指定）
 - （済 12-18）次回支払日の自動更新を一覧の表示につなぐ
 - （済 12-19）日付をまたいで画面を開きっぱなしのときの再計算（アプリ復帰時のフック）
-- 一覧で「進めた表示」だと分かる小さな印を出す（12/23に「印を出す」と決まった。未実装）
+- （済 12-25）一覧で「進めた表示」だと分かる小さな印を出す（繰越表示バッジ）
 - 一覧行の「月あたり」表示のUIテスト（Codexレビューの低優先指摘、未対応）
 - 要確認：Web版のフォームで入力中にフォーカスが別の欄へ飛ぶことがあった（2026-12-15の表示確認時。自動操作のせいかもしれない）
 
@@ -38,10 +38,11 @@
 - `work/2026-12-18-list-display-next-payment`：2026-12-18、code が main にマージして GitHub に push 済み（abfb06e）。main の中身は 18 の先頭 5a466ee と同じ（2026-12-19 02:49 に差分なしを確認）。
 - `work/2026-12-19-resume-refresh-today` 〜 `work/2026-12-23-next-payment-date-picker`：2026-12-23、code が 19→23 の順で main にマージして GitHub に push 済み（0ef9163）。main の中身は 23 の先頭 9273752 と同じ（2026-12-24 02:44 に差分なしを確認）。
 - `work/2026-12-24-search-cycle-filter`：23 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
+- `work/2026-12-25-advanced-date-badge`：24 の上に積んだ。まだ main に入れていない。TaiのOKまで入れない。
 
 ## Claude使用回数（週は月曜始まり、夜勤分）
 - 2026-12-14〜12-20の週：0回（12-20も未使用）
-- 2026-12-21〜12-27の週：0回（12-21〜12-24とも未使用）
+- 2026-12-21〜12-27の週：0回（12-21〜12-25とも未使用）
 
 ## 作業ログ
 ### 2026-12-15（work/2026-12-15-sort-by-next-payment）使ったAI：Codex
@@ -126,3 +127,12 @@
 - :app:shared：`SubscriptionListState` に `totalCount` / `searchQuery` / `selectedCycle` / `isFiltered` を追加し、`SubscriptionViewModel` に `onSearchQueryChange` / `onCycleFilterChange` / `clearFilters` を実装（絞り込み条件は編集往復・`refreshToday()` 後も維持、`monthlyTotalYen` は表示中アイテムの合計）。`SubscriptionScreens.kt` に検索欄（「名前・支払い方法で検索」＋クリアボタン）、周期フィルタ（すべて／月額／年額／週額）、絞り込み中の月額合計見出し（「絞り込み月額合計（X / Y件）」）、一致なし時の空状態＋「絞り込みを解除」ボタンを追加。`SubscriptionViewModelTest` にテスト4件追加。
 - Codexレビュー：中1件（合計カードと検索・フィルタ欄を固定 Column にしており横画面やキーボード表示時に結果へ届かなくなる懸念）→ 全体を1つの `LazyColumn` に統合して `imePadding()` と `CenterEmptyState` を導入。低1件（空白のみ検索語のViewModelテスト不足）→ テスト1件追加。
 - 確認：`:core:allTests`（jvm/js/wasmJs/AndroidHost 各85件）/ `:app:shared:allTests`（js/wasmJs 各40件）/ `:app:shared:testAndroidHostTest`（37件）/ `:app:androidApp:assembleDebug` / `:app:webApp:wasmJsBrowserDistribution` すべて成功（テスト計457件）。Web をローカル配信してブラウザで確認：空状態中央表示→Netflix（月額 1,490円・クレジットカード）と Amazon Prime（年額 5,900円・PayPay）登録→「月額合計（2件）1,982円」→「年額」絞り込みで Amazon Prime のみ＆「絞り込み月額合計（1 / 2件）492円」→「PayPay」検索で Amazon Prime のみ→「zzz」検索で一致なし表示→「絞り込みを解除」で全件復帰まで確認（文字化け・レイアウト崩れなし）。
+
+### 2026-12-25（work/2026-12-25-advanced-date-badge）
+- 使用AI：Codex（実装・レビュー・修正）
+- Mobbin参考：Mobbin MCP の `search_screens` を実行したが有料プラン要エラー（requires a paid plan）で取得不可だったため未使用のまま進行。
+- :app:shared（ViewModel）：`SubscriptionListState` の末尾に `advancedPaymentDateIds: Set<Long> = emptySet()` と `isPaymentDateAdvanced(id)` を追加。`renderList` で絞り込み後の表示アイテムごとに `nextPaymentOnOrAfter(today)` が元の登録日と異なる ID だけを記録するようにした（保存済みの支払日は書き換えない）。
+- :app:shared（UI）：`SubscriptionRow` に `isPaymentDateAdvanced` を渡し、繰越表示の行だけ `次回支払日: ...` の横に丸角ピルバッジ「繰越表示」（`FlowRow` で狭い幅の折り返し対応、`secondaryContainer` / `labelSmall`、`clearAndSetSemantics` で読み上げ説明を付与）を表示するようにした。
+- Codexレビュー：高0・中1（`Surface` の `semantics` と子 `Text("繰越表示")` の二重読み上げ懸念）→ `clearAndSetSemantics` に変更して解消。テスト補足提案（削除後の ID 除去・`refreshToday()` で日付が戻った場合の解除）もあわせて追加し再ビルド・再テスト。
+- テスト：`:core:allTests`（jvm / AndroidHost / js / wasmJs 各85件）、`:app:shared:allTests`（js / wasmJs 各42件）、`:app:shared:testAndroidHostTest`（39件）の計463件すべて成功（失敗0・エラー0）。
+- 確認：`:app:androidApp:assembleDebug` / `:app:webApp:wasmJsBrowserDistribution` すべて成功。Web をローカル配信してブラウザで確認：過去日（2026-11-10）で登録した Netflix は `次回支払日: 2027-01-10`＋「繰越表示」バッジ表示、未来日（2026-12-28）の Spotify はバッジなし、Netflix の編集画面では元の `2026-11-10` が維持され、`2027-01-10` に保存すると一覧のバッジが消えることを確認（文字化け・レイアウト崩れ・アプリエラーなし）。
