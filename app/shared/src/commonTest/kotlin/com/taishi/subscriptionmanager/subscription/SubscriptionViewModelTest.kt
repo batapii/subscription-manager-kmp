@@ -70,11 +70,46 @@ class SubscriptionViewModelTest {
         val vm = SubscriptionViewModel(repo, { today })
         vm.onSearchQueryChange("動画")
         vm.onCycleFilterChange(BillingCycle.MONTHLY)
+        assertTrue(vm.listState.value.advancedPaymentDateIds.isEmpty())
         today = SimpleDate(2026, 12, 19)
         vm.refreshToday()
 
         val visible = listOf(second, first.copy(nextPaymentDate = SimpleDate(2027, 1, 18)))
-        assertEquals(SubscriptionListState(visible, 1200L, 4, "動画", BillingCycle.MONTHLY), vm.listState.value)
+        assertEquals(
+            SubscriptionListState(visible, 1200L, 4, "動画", BillingCycle.MONTHLY, setOf(first.id)),
+            vm.listState.value,
+        )
+    }
+
+    @Test
+    fun 登録した支払日が今日より前の行だけ繰越表示する() {
+        val repo = InMemorySubscriptionRepository()
+        val past = repo.add(SubscriptionInput("過去", 500, BillingCycle.MONTHLY, SimpleDate(2026, 12, 17)))
+        repo.add(SubscriptionInput("当日", 500, BillingCycle.MONTHLY, SimpleDate(2026, 12, 18)))
+        repo.add(SubscriptionInput("未来", 500, BillingCycle.MONTHLY, SimpleDate(2026, 12, 19)))
+
+        val vm = newViewModel(repo)
+        assertEquals(setOf(past.id), vm.listState.value.advancedPaymentDateIds)
+
+        vm.startEdit(past.id)
+        vm.requestDelete()
+        assertTrue(vm.confirmDelete())
+        assertTrue(vm.listState.value.advancedPaymentDateIds.isEmpty())
+    }
+
+    @Test
+    fun 検索と周期で非表示になった行を繰越表示の対象から外す() {
+        val repo = InMemorySubscriptionRepository()
+        val past = SimpleDate(2026, 12, 17)
+        val monthly = repo.add(SubscriptionInput("動画A", 500, BillingCycle.MONTHLY, past))
+        val yearly = repo.add(SubscriptionInput("動画B", 500, BillingCycle.YEARLY, past))
+        repo.add(SubscriptionInput("音楽", 500, BillingCycle.MONTHLY, past))
+        val vm = newViewModel(repo)
+
+        vm.onSearchQueryChange("動画")
+        assertEquals(setOf(monthly.id, yearly.id), vm.listState.value.advancedPaymentDateIds)
+        vm.onCycleFilterChange(BillingCycle.MONTHLY)
+        assertEquals(setOf(monthly.id), vm.listState.value.advancedPaymentDateIds)
     }
 
     @Test
@@ -318,8 +353,13 @@ class SubscriptionViewModelTest {
         assertEquals(SimpleDate(2027, 1, 10), vm.listState.value.items.single().nextPaymentDate)
         assertEquals(1200, vm.listState.value.monthlyTotalYen)
         assertEquals(stored, repo.findById(stored.id))
+        assertTrue(vm.listState.value.isPaymentDateAdvanced(stored.id))
         vm.startEdit(stored.id)
         assertEquals("2026-11-10", vm.formScreen().form.nextPaymentDate)
+
+        vm.onNextPaymentDateChange("2027-01-10")
+        assertTrue(vm.save())
+        assertFalse(vm.listState.value.isPaymentDateAdvanced(stored.id))
     }
 
     @Test
@@ -377,8 +417,10 @@ class SubscriptionViewModelTest {
         vm.startEdit(video.id)
         assertEquals("2026-12-18", vm.formScreen().form.nextPaymentDate)
 
+        assertEquals(setOf(video.id, music.id), vm.listState.value.advancedPaymentDateIds)
         today = SimpleDate(2026, 12, 17)
         vm.refreshToday()
+        assertTrue(vm.listState.value.advancedPaymentDateIds.isEmpty())
         assertEquals(listOf(video, music), vm.listState.value.items)
         assertEquals(stored, repo.getAll())
         assertEquals("2026-12-18", vm.formScreen().form.nextPaymentDate)

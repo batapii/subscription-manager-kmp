@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -32,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -48,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -175,7 +179,11 @@ fun SubscriptionListScreen(
                 }
             } else {
                 items(state.items, key = { it.id }) { item ->
-                    SubscriptionRow(item = item, onClick = { onItemClick(item.id) })
+                    SubscriptionRow(
+                        item = item,
+                        isPaymentDateAdvanced = state.isPaymentDateAdvanced(item.id),
+                        onClick = { onItemClick(item.id) },
+                    )
                     HorizontalDivider()
                 }
             }
@@ -249,12 +257,38 @@ private fun MonthlyTotalCard(totalYen: Long, title: String, modifier: Modifier =
 }
 
 @Composable
-private fun SubscriptionRow(item: Subscription, onClick: () -> Unit) {
+private fun SubscriptionRow(
+    item: Subscription,
+    isPaymentDateAdvanced: Boolean,
+    onClick: () -> Unit,
+) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         supportingContent = {
             Column {
-                Text("次回支払日: ${item.nextPaymentDate}")
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("次回支払日: ${item.nextPaymentDate}")
+                    if (isPaymentDateAdvanced) {
+                        Surface(
+                            modifier = Modifier.clearAndSetSemantics {
+                                contentDescription = "登録した支払日を過ぎたため次回支払日を進めて表示"
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ) {
+                            Text(
+                                "繰越表示",
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                    }
+                }
                 if (item.paymentMethod.isNotBlank()) {
                     Text("支払い方法: ${item.paymentMethod}")
                 }

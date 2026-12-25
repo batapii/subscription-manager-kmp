@@ -17,8 +17,11 @@ data class SubscriptionListState(
     val searchQuery: String = "",
     /** null ならすべての周期を表示する。 */
     val selectedCycle: BillingCycle? = null,
+    val advancedPaymentDateIds: Set<Long> = emptySet(),
 ) {
     val isFiltered: Boolean get() = searchQuery.isNotBlank() || selectedCycle != null
+
+    fun isPaymentDateAdvanced(id: Long): Boolean = id in advancedPaymentDateIds
 }
 
 /** 今表示している画面。ナビゲーションライブラリは使わず、この状態で切り替える。 */
@@ -99,15 +102,19 @@ class SubscriptionViewModel(
 
     private fun renderList(items: List<Subscription>, today: SimpleDate) {
         lastRenderedDate = today
-        val visibleItems = items.map { item ->
-            item.copy(nextPaymentDate = item.nextPaymentOnOrAfter(today))
-        }.sortedByNextPayment().filterSubscriptions(searchQuery, selectedCycle)
+        val advancedPaymentDateIds = mutableSetOf<Long>()
+        val visibleItems = items.filterSubscriptions(searchQuery, selectedCycle).map { item ->
+            val paymentDate = item.nextPaymentOnOrAfter(today)
+            if (paymentDate != item.nextPaymentDate) advancedPaymentDateIds.add(item.id)
+            item.copy(nextPaymentDate = paymentDate)
+        }.sortedByNextPayment()
         _listState.value = SubscriptionListState(
             items = visibleItems,
             monthlyTotalYen = monthlyTotalYen(visibleItems),
             totalCount = items.size,
             searchQuery = searchQuery,
             selectedCycle = selectedCycle,
+            advancedPaymentDateIds = advancedPaymentDateIds,
         )
     }
 
